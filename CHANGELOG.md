@@ -4,9 +4,9 @@
 
 ### Minor changes
 
-- CI: update the Codecov upload action to v7, and enable weekly
-  Dependabot updates for the GitHub Actions used by the workflows
-  (Iustin Pop).
+- CI: update the Codecov upload action to v7.1.1 (pinned by commit),
+  and enable weekly Dependabot updates for the GitHub Actions used by
+  the workflows (Iustin Pop).
 
 ## Changes in version 1.9 (Sat, 14 Nov 2026)
 
