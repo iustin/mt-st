@@ -1,0 +1,8 @@
+# Keep the GitHub Actions used by the workflows up to date. The C code
+# has no package manager dependencies for Dependabot to track.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
