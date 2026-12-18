@@ -13,6 +13,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <linux/mtio.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,7 +24,6 @@
 #include <sys/utsname.h>
 #include <unistd.h>
 
-#include "mtio.h"
 #include "version.h"
 
 #ifndef DEFTAPE

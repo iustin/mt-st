@@ -2,6 +2,22 @@
 
 ## Unreleased changes
 
+### Significant changes
+
+**mt and stinit now include `<linux/mtio.h>` from the Linux kernel
+headers, and the vendored copy is gone.** Previously both programs
+always included a copy of `mtio.h` shipped with mt-st, so a build used
+that copy even when the kernel headers differed. They now include the
+system `<linux/mtio.h>`.
+
+The vendored file included other kernel headers itself
+(`linux/types.h`, `linux/ioctl.h`), and `stinit` already includes
+`<linux/major.h>`, so it was not a usable fallback when the kernel
+headers were missing. On a current distribution the definitions used
+by mt and stinit are the same as in the removed copy. If you build
+against older kernel headers, you get those definitions, and the build
+fails if a required macro is missing (Iustin Pop).
+
 ### Minor changes
 
 - CI: update the Codecov upload action to v7.1.1 (pinned by commit),
