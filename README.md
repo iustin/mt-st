@@ -72,7 +72,6 @@ The files:
 - `Makefile`: Makefile for programs
 - `mt.c`: The mt source
 - `mt.1`: The man page for mt
-- `mtio.h`: The tape command definitions
 - `stinit.c`: The stinit source
 - `stinit.8`: The man page for stinit
 - `stinit.def.examples`: example configurations for different devices
@@ -85,3 +84,5 @@ Really simple:
 - review the makefile
 - `make`
 - `make install`
+
+Building requires the Linux kernel headers, which provide `<linux/mtio.h>`.
