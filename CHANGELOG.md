@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased changes
+## Changes in version 1.10 (Fri, 18 Dec 2026)
+
+This is a small release. mt and stinit now include `<linux/mtio.h>`
+from the Linux kernel headers instead of a copy shipped with mt-st,
+so building requires those headers. On a current distribution the
+definitions used by the programs are the same as before. The CI
+workflows were also updated.
 
 ### Significant changes
 
