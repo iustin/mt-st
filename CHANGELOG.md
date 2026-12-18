@@ -2,33 +2,28 @@
 
 ## Changes in version 1.10 (Fri, 18 Dec 2026)
 
-This is a small release. mt and stinit now include `<linux/mtio.h>`
-from the Linux kernel headers instead of a copy shipped with mt-st,
-so building requires those headers. On a current distribution the
-definitions used by the programs are the same as before. The CI
-workflows were also updated.
+This is a small release. mt and stinit now include `<linux/mtio.h>` from
+the Linux kernel headers instead of the `mtio.h` copy previously shipped
+with mt-st, which has been removed; the kernel headers were already
+required, indirectly. On a current distribution the definitions used by
+the programs are the same as before.
 
-### Significant changes
-
-**mt and stinit now include `<linux/mtio.h>` from the Linux kernel
-headers, and the vendored copy is gone.** Previously both programs
-always included a copy of `mtio.h` shipped with mt-st, so a build used
-that copy even when the kernel headers differed. They now include the
-system `<linux/mtio.h>`.
-
-The vendored file included other kernel headers itself
-(`linux/types.h`, `linux/ioctl.h`), and `stinit` already includes
+The vendored `mtio.h` file was added a very long time ago (in 2000,
+version 0.6), when the Linux `st` driver was being actively developed
+and adding new flags at a rapid pace (`MT_ST_NOWAIT`, `MT_ST_SET_CLN`,
+`MT_ST_SILI`, etc.) while distros shipped much older
+`/usr/include/linux/mtio.h` headers. The last functional addition to
+`<linux/mtio.h>` was `MT_ST_NOWAIT_EOF` back in Linux 3.4 (2012).
+Moreover, the vendored file already included other kernel headers itself
+(`<linux/types.h>`, `<linux/ioctl.h>`), and stinit already includes
 `<linux/major.h>`, so it was not a usable fallback when the kernel
-headers were missing. On a current distribution the definitions used
-by mt and stinit are the same as in the removed copy. If you build
-against older kernel headers, you get those definitions, and the build
-fails if a required macro is missing (Iustin Pop).
+headers were missing.
 
-### Minor changes
+Building against kernel headers older than 3.4 will not work anymore,
+since `MT_ST_NOWAIT_EOF` is used unconditionally.
 
-- CI: update the Codecov upload action to v7.1.1 (pinned by commit),
-  and enable weekly Dependabot updates for the GitHub Actions used by
-  the workflows (Iustin Pop).
+Additionally, a few small improvements were made to the CI
+configuration.
 
 ## Changes in version 1.9 (Sat, 14 Nov 2026)
 
