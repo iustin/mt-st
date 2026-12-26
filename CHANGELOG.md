@@ -18,6 +18,10 @@ abbreviated `weof` as `we` or `weo` should be updated to use `weof`
   write filemarks in immediate mode without waiting for the drive buffer
   to flush, along with documentation of their narrow use cases and bash
   completion support (Iustin Pop).
+- mt: make the post-failure write-protection checks consistent across
+  all write commands by enabling them for `eof`, `erase`, and
+  `mkpartition` as well (on Linux `st`, `open()` usually already fails
+  early with `EROFS` on a write-protected tape) (Iustin Pop).
 
 ## Changes in version 1.10 (Fri, 18 Dec 2026)
 
