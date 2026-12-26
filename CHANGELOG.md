@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased changes
+
+### Significant changes
+
+**mt: the `we` and `weo` abbreviations for `weof` are now ambiguous.**
+Adding the new `weofi` command means `we` and `weo` are no longer unique
+abbreviations of `weof` and now fail with exit code 1 (`mt: ambiguous
+command`), without touching the tape. Full `weof` and `eof` commands
+work as before (`eo` was already ambiguous with `eod`). Scripts that
+abbreviated `weof` as `we` or `weo` should be updated to use `weof`
+(Iustin Pop).
+
+### Minor changes
+
+- mt: add `weofi` and `eofi` commands (using the `MTWEOFI` ioctl) to
+  write filemarks in immediate mode without waiting for the drive buffer
+  to flush, along with documentation of their narrow use cases and bash
+  completion support (Iustin Pop).
+
 ## Changes in version 1.10 (Fri, 18 Dec 2026)
 
 This is a small release. mt and stinit now include `<linux/mtio.h>` from
