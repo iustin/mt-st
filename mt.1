@@ -103,6 +103,48 @@ then rewind it again.
 Write
 .I count
 EOF marks at current position.
+.IP "weofi, eofi"
+(SCSI tapes) Write
+.I count
+EOF marks at current position in immediate mode (using the
+.I MTWEOFI
+ioctl), returning without waiting for the drive to flush its write buffer
+to tape.
+Because the command completes before the buffered data and filemarks are
+committed to media, write errors may be deferred until a later operation;
+a synchronizing command (such as a regular
+.I weof
+with
+.I weof-no-wait
+disabled, or
+.IR rewind )
+is needed to ensure everything is flushed to tape.
+In practice this command is useful only in very narrow corner cases, and
+only on a non-rewinding device such as
+.I /dev/nst0
+(on an auto-rewinding device such as
+.IR /dev/st0 ,
+closing the device triggers a rewind, which normally flushes and waits
+anyway).
+For example, it can write explicit standalone filemarks via
+.B mt
+without waiting and without requiring superuser privileges to toggle
+.IR weof-no-wait .
+Because the Linux
+.I st
+driver enforces exclusive opens and automatically writes a filemark when
+a writing program closes the device, invoking
+.B mt weofi
+from a shell script after a command such as
+.BR tar (1)
+will not avoid the flush on close; to make unmodified programs write
+immediate filemarks on close, enable the
+.I weof-no-wait
+driver option (via
+.I stsetoptions
+or
+.BR stinit (8))
+instead.
 .IP "wset"
 (SCSI tapes) Write
 .I count
