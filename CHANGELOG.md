@@ -22,6 +22,10 @@ abbreviated `weof` as `we` or `weo` should be updated to use `weof`
   all write commands by enabling them for `eof`, `erase`, and
   `mkpartition` as well (on Linux `st`, `open()` usually already fails
   early with `EROFS` on a write-protected tape) (Iustin Pop).
+- mt: expand the `erase` documentation in `mt(1)` to clarify starting
+  position and partition scope, long vs. short erase behavior, servo
+  tracks and WORM media, and cite the relevant Linux `st` and SCSI SSC
+  specifications (Iustin Pop).
 
 ## Changes in version 1.10 (Fri, 18 Dec 2026)
 
