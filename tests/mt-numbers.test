@@ -132,3 +132,20 @@
 ./mt -f /dev/null asf -1
 >>>2 /mt: number '-1' out of range/
 >>>= 3
+
+# Immediate EOF commands accept an optional non-negative count
+./mt -f /dev/null weofi 2
+>>>2 /Inappropriate ioctl for device/
+>>>= 2
+
+./mt -f /dev/null eofi 0
+>>>2 /Inappropriate ioctl for device/
+>>>= 2
+
+./mt -f /dev/null weofi abc
+>>>2 /mt: invalid number 'abc'/
+>>>= 3
+
+./mt -f /dev/null eofi -1
+>>>2 /mt: negative repeat count/
+>>>= 1

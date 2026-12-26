@@ -32,6 +32,28 @@
 >>>2 /mt: too many arguments for the command 'rewind'\./
 >>>= 1
 
+# Exact command matches (weof/eof) are not made ambiguous by weofi/eofi.
+./mt -f /dev/null weof 1 2
+>>>2 /mt: too many arguments for the command 'weof'\./
+>>>= 1
+
+./mt -f /dev/null eof 1 2
+>>>2 /mt: too many arguments for the command 'eof'\./
+>>>= 1
+
+./mt -f /dev/null weofi 1 2
+>>>2 /mt: too many arguments for the command 'weofi'\./
+>>>= 1
+
+./mt -f /dev/null eofi 1 2
+>>>2 /mt: too many arguments for the command 'eofi'\./
+>>>= 1
+
+# Prefix shared by weof and weofi is ambiguous.
+./mt -f /dev/null weo
+>>>2 /mt: ambiguous command "weo"/
+>>>= 1
+
 # Densities command - the only one not requiring a tape.
 ./mt -f /dev/null densities
 >>> /LTO-6/
