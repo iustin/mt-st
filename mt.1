@@ -150,12 +150,70 @@ instead.
 .I count
 setmarks at current position (only SCSI tape).
 .IP erase
-Erase the tape. Note that this is a long erase, which on modern
-(high-capacity) tapes can take many hours, and which usually can't be
-aborted. Setting 
+Erase data on the tape starting from the current logical position in the
+current partition (using the Linux
+.I MTERASE
+ioctl, which sends the SCSI
+.B ERASE (6)
+command, opcode 19h).
+By default
+.RI ( count
+non-zero, defaulting to 1), this is a long erase
+.RI ( LONG =1),
+which on modern high-capacity tapes can take many hours and usually
+can't be aborted once started.
+.B mt
+does not rewind first: rewind (or seek to beginning-of-partition)
+beforehand to erase from the start of the partition, and erase each
+partition separately on multi-partition tapes.
+A long erase erases or overwrites the remainder of the current partition
+with a format-specific pattern (rendering overwritten data unreadable)
+and establishes end-of-data; per SCSI SSC, some drives reject it unless
+positioned at beginning-of-partition.
+SCSI
+.B ERASE (6)
+only affects the data tracks of the partition: it never erases
+factory-written magnetic servo tracks (unlike an external bulk
+degausser, which renders LTO media unusable), and WORM cartridges cannot
+be erased.
+.IP
+Setting
 .I count
-to zero performs a non-secure quick erase of the tape. Quick erase
-support depends on drive type.
+to zero performs a drive-dependent short (quick) erase
+.RI ( LONG =0;
+see
+.I SHORT ERASE MODE
+in SCSI Device Configuration Extension mode page 10h/01h).
+On modern drives such as LTO this typically writes an end-of-data (EOD)
+marker (or an erase gap on older drives) at the current position to
+logically truncate the tape without overwriting subsequent data; this is
+not a secure erase.
+When waiting for completion, the Linux
+.I st
+driver uses 8 *
+.I stlongtimeout
+as the command timeout; with the
+.I no-wait
+driver option enabled, it sets the SCSI
+.I IMMED
+bit and uses the normal
+.I sttimeout
+instead, returning while erasing continues in the background.
+.IP
+Exact physical behavior depends on the drive and media; for authoritative
+details see
+.BR st (4),
+.I Documentation/scsi/st.rst
+in the Linux kernel source, INCITS T10 SCSI Stream Commands
+(SSC-3 / SSC-4 / SSC-5, ANSI INCITS 467 / 516 / 503) for
+.B ERASE (6)
+(opcode 19h), and the drive vendor's SCSI reference manual (for example,
+the
+.I "IBM LTO SCSI Reference"
+GA32-0928, or the
+.IR "HPE LTO Ultrium Technical Reference Manual, Vol. 3" ,
+section
+.IR "ERASE 19h" ).
 .IP status
 Print status information about the tape unit. (If the density code is
 "no translation" in the status output, this does not affect working of the
