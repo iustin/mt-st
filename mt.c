@@ -82,6 +82,8 @@ static cmdef_tr cmds[] = {
     { "weof",           MTWEOF,         do_standard,     0,                      FD_RDWR,   ONE_ARG,   ET_ONLINE | ET_WPROT },
     { "wset",           MTWSM,          do_standard,     0,                      FD_RDWR,   ONE_ARG,   ET_ONLINE | ET_WPROT },
     { "eof",            MTWEOF,         do_standard,     0,                      FD_RDWR,   ONE_ARG,   ET_ONLINE            },
+    { "weofi",          MTWEOFI,        do_standard,     0,                      FD_RDWR,   ONE_ARG,   ET_ONLINE | ET_WPROT },
+    { "eofi",           MTWEOFI,        do_standard,     0,                      FD_RDWR,   ONE_ARG,   ET_ONLINE | ET_WPROT },
     { "fsf",            MTFSF,          do_standard,     0,                      FD_RDONLY, ONE_ARG,   ET_ONLINE            },
     { "fsfm",           MTFSFM,         do_standard,     0,                      FD_RDONLY, ONE_ARG,   ET_ONLINE            },
     { "bsf",            MTBSF,          do_standard,     0,                      FD_RDONLY, ONE_ARG,   ET_ONLINE            },

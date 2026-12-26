@@ -13,7 +13,7 @@
 
 # Check -h works
 ./mt -h
->>>2 /commands: weof, wset, eof/
+>>>2 /commands: weof, wset, eof, weofi, eofi,/
 >>>= 0
 
 ./stinit -h

@@ -24,3 +24,11 @@
 ./mt -f /dev/null rewind
 >>>2 /Inappropriate ioctl for device/
 >>>= 2
+
+./mt -f /dev/null weofi
+>>>2 /Inappropriate ioctl for device/
+>>>= 2
+
+./mt -f /dev/null eofi
+>>>2 /Inappropriate ioctl for device/
+>>>= 2
