@@ -26,6 +26,8 @@ abbreviated `weof` as `we` or `weo` should be updated to use `weof`
   position and partition scope, long vs. short erase behavior, servo
   tracks and WORM media, and cite the relevant Linux `st` and SCSI SSC
   specifications (Iustin Pop).
+- mt: add LTO-10 density codes `0x62` (LTO-10) and `0x63` (LTO-10P,
+  40 TB Premium) (Iustin Pop).
 
 ## Changes in version 1.10 (Fri, 18 Dec 2026)
 
