@@ -158,7 +158,7 @@ static struct densities {
     { 0x09, "3480/3490E, GCR (37871 bpi)"    },
     { 0x0a, "MFM (6667 bpi)"                 },
     { 0x0b, "PE (1600 bpi)"                  },
-    { 0x0c, "GCR (12960 bpi)"                },
+    { 0x0c, "GCR (12690 bpi)"                },
     { 0x0d, "GCR (25380 bpi)"                },
     { 0x0f, "QIC-120 (GCR 10000 bpi)"        },
     { 0x10, "QIC-150/250 (GCR 10000 bpi)"    },
