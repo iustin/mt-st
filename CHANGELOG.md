@@ -28,6 +28,9 @@ abbreviated `weof` as `we` or `weo` should be updated to use `weof`
   specifications (Iustin Pop).
 - mt: add LTO-10 density codes `0x62` (LTO-10) and `0x63` (LTO-10P,
   40 TB Premium) (Iustin Pop).
+- mt: fix a typo in the `0x0c` density description (`12960` to `12690`
+  bpi) and add legacy density codes `0x43` (StorageTek 9940A) and `0x50`
+  (DLT VS160) (Iustin Pop).
 
 ## Changes in version 1.10 (Fri, 18 Dec 2026)
 
