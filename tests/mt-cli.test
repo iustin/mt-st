@@ -58,3 +58,11 @@
 ./mt -f /dev/null densities
 >>> /LTO-6/
 >>>= 0
+
+./mt -f /dev/null densities
+>>> /0x62   LTO-10([[:space:]]|$)/
+>>>= 0
+
+./mt -f /dev/null densities
+>>> /0x63   LTO-10P([[:space:]]|$)/
+>>>= 0
