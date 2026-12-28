@@ -12,8 +12,8 @@ loading the tape driver as module, or after introduction of new device
 to the SCSI subsystem at run-time. The initialization is performed by
 sending ioctl commands to the drive. The commands are defined in a
 text file that is indexed using the inquiry data the drive returns
-(manufacturer, device, revision). Values for all of the general and
-mode-specific SCSI tape parameters up to Linux version 2.6.0 can be
+(manufacturer, device, revision). Values for the general and
+mode-specific Linux SCSI tape driver parameters can be
 initialized.
 .PP
 .SH OPTIONS
@@ -168,9 +168,9 @@ applied the parameters from such a block.
 .PP
 The tape parameters are defined using the following keywords. More
 thorough description of the parameters can be found from the
-.I st(4)
-man page (not up to date when this is written) or from the file
-.I drivers/scsi/README.st
+.BR st (4)
+man page or from the file
+.I Documentation/scsi/st.rst
 in the Linux kernel source tree. The keywords are matched using only
 the first characters. The part of the keywords not used in matching is
 enclosed by []. The numeric values may be specified either in decimal
@@ -224,9 +224,13 @@ Two filemarks are written when a file being written to is closed if
 .I value
 is non-zero. By default, one filemark is written.
 .IP comp[ression]=value
-Compression of the data by the drive is enabled if
+Compression of the data by the drive is enabled if bit 0 of
 .I value
-is non-zero. Note that the tape driver can't enable compression for
+is set (e.g. 1) and disabled if it is 0.
+If bits 8\-15 are non-zero, they select the compression algorithm code
+to use when enabling compression; setting the lowest byte to 0xff
+changes the algorithm without modifying the default compression state.
+Note that the tape driver can't enable compression for
 all drives that can compress data. Note also that some drives define
 compression using density codes.
 .IP auto[-lock]=value

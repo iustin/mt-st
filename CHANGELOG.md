@@ -42,6 +42,13 @@ abbreviated `weof` as `we` or `weo` should be updated to use `weof`
 - mt: fix a typo in the `0x0c` density description (`12960` to `12690`
   bpi) and add legacy density codes `0x43` (StorageTek 9940A) and `0x50`
   (DLT VS160) (Iustin Pop).
+- Documentation fixes: note in `mt(1)` that `stwrthreshold`
+  (`MT_ST_WRITE_THRESHOLD`) is a compatibility no-op since Linux 2.6,
+  document compression algorithm selection (bits 8-15) for
+  `defcompression` and `stinit(8)` `compression=`, update the `debug`
+  option descriptions, and update stale kernel version and
+  `drivers/scsi/README.st` references in `stinit(8)` and `README.md`
+  (Iustin Pop).
 
 ## Changes in version 1.10 (Fri, 18 Dec 2026)
 

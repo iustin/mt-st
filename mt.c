@@ -261,7 +261,7 @@ static struct booleans {
     { "buffer-writes",  MT_ST_BUFFER_WRITES,  "buffered writes"                              },
     { "async-writes",   MT_ST_ASYNC_WRITES,   "asynchronous writes"                          },
     { "read-ahead",     MT_ST_READ_AHEAD,     "read-ahead for fixed block size"              },
-    { "debug",          MT_ST_DEBUGGING,      "debugging (if compiled into driver)"          },
+    { "debug",          MT_ST_DEBUGGING,      "driver debugging"                             },
     { "two-fms",        MT_ST_TWO_FM,         "write two filemarks when file closed"         },
     { "fast-eod",       MT_ST_FAST_MTEOM,     "space directly to eod (and lose file number)" },
     { "auto-lock",      MT_ST_AUTO_LOCK,      "automatically lock/unlock drive door"         },
