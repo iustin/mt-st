@@ -19,6 +19,9 @@ abbreviated `weof` as `we` or `weo` should be updated to use `weof`
   limit (`ST_MAX_TAPES`); previously, drives numbered 32 and higher
   could not be found by index and aliased to drives 0-31 when named by
   device file (Iustin Pop).
+- mt: NUL-terminate the sysfs read buffer and validate the parsed value
+  in `stshowoptions`, fixing a potential stack buffer over-read or
+  uninitialized read on malformed or empty sysfs input (Iustin Pop).
 
 ### Minor changes
 

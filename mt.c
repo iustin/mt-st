@@ -770,9 +770,11 @@ static int do_show_options(int mtfd,
                            int argc __attribute__((unused)),
                            char **argv __attribute__((unused)))
 {
-    int i, fd, options, tapeminor, tapeno, tapemode;
+    int i, fd, tapeminor, tapeno, tapemode;
+    unsigned long options;
+    ssize_t n;
     struct stat stat;
-    char fname[100], buf[20];
+    char fname[100], buf[20], *endp;
 
     if (fstat(mtfd, &stat) < 0) {
         perror(tape_name);
@@ -791,15 +793,22 @@ static int do_show_options(int mtfd,
     snprintf(fname, sizeof(fname), "/sys/class/scsi_tape/st%d%s/options", tapeno, st_formats[tapemode]);
     /* printf("Trying file '%s' (st_rdev 0x%lx).\n", fname, stat.st_rdev); */
 
-    if ((fd = open(fname, O_RDONLY)) < 0 || read(fd, buf, 20) < 0) {
+    if ((fd = open(fname, O_RDONLY)) < 0 || (n = read(fd, buf, sizeof(buf) - 1)) <= 0) {
         fprintf(stderr, "Can't read the sysfs file '%s'.\n", fname);
         if (fd >= 0)
             close(fd);
         return 2;
     }
     close(fd);
+    buf[n] = '\0';
 
-    options = strtol(buf, NULL, 0);
+    errno = 0;
+    options = strtoul(buf, &endp, 0);
+    if (errno == ERANGE || endp == buf ||
+        (*endp != '\0' && !isspace((unsigned char)*endp))) {
+        fprintf(stderr, "Can't parse the sysfs file '%s'.\n", fname);
+        return 2;
+    }
 
     printf("The options set:");
     for (i = 0; boolean_tbl[i].name != NULL; i++)
