@@ -21,10 +21,8 @@ please see the project homepage at <https://github.com/iustin/mt-st>.
 ## mt
 
 `mt` is basically a "standard" mt with additional commands to send the
-ioctls specific to the Linux SCSI tape driver. The source supports all
-SCSI tape ioctls up to kernel version 2.6.0 but it can also be
-compiled in kernels >= 2.0.x (and hopefully with 1.2.x). Although this
-mt program is tailored for SCSI
+ioctls specific to the Linux SCSI tape driver (building requires Linux
+kernel headers >= 3.4). Although this mt program is tailored for SCSI
 tapes, it can also be used with other Linux tape drivers using the same
 ioctls (some of the commands may not work with all drivers).
 

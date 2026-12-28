@@ -299,7 +299,11 @@ asynchronous writes enabled
 .IP read-ahead
 read-ahead for fixed block size
 .IP debug
-debugging (if compiled into driver)
+enable driver debugging (compiled into the Linux
+.I st
+driver by default since kernel 3.19; can also be toggled via
+.I /sys/bus/scsi/drivers/st/debug_flag
+since kernel 4.4)
 .IP two-fms
 write two filemarks when file closed
 .IP fast-eod
@@ -344,10 +348,13 @@ Allowed only for the superuser.
 (SCSI tapes) Print the currently enabled options for the device. Requires
 kernel version >= 2.6.26 and sysfs must be mounted at /sys.
 .IP stwrthreshold
-(SCSI tapes) The write threshold for the tape device is set to
+(SCSI tapes) Set the write threshold for the tape device to
 .I count
-kilobytes. The value must be smaller than or equal to the driver
-buffer size. Allowed only for the superuser.
+kilobytes (must be smaller than or equal to the driver buffer size).
+Allowed only for the superuser.
+In Linux 2.6 and later kernels, the underlying
+.I MT_ST_WRITE_THRESHOLD
+option is retained only for compatibility and is a no-op.
 .IP defblksize
 (SCSI tapes) Set the default block size of the device to
 .I count
@@ -369,8 +376,14 @@ default drive buffer code. The drive buffer code set by
 overrides the default until a new tape is inserted. Allowed only for the
 superuser.
 .IP defcompression
-(SCSI tapes) Set the default compression state. The value -1 disables the
-default compression. The compression state set by
+(SCSI tapes) Set the default compression state.
+A value of 0 disables compression and 1 enables it (the lowest bit
+selects the state); the value \-1 disables the default compression
+setting.
+If bits 8\-15 are non-zero, they select the compression algorithm code
+to use when enabling compression; setting the lowest byte to 0xff
+changes the algorithm without modifying the default compression state.
+The compression state set by
 .I compression
 overrides the default until a new tape is inserted. Allowed only for the
 superuser.
