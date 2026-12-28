@@ -24,9 +24,9 @@ please see the project homepage at <https://github.com/iustin/mt-st>.
 ioctls specific to the Linux SCSI tape driver. The source supports all
 SCSI tape ioctls up to kernel version 2.6.0 but it can also be
 compiled in kernels >= 2.0.x (and hopefully with 1.2.x). Although this
-mt program is tailored for SCSI tapes, it can also be used with other
-Linux tape drivers using the same ioctls (some of the commands may not
-work with all drivers).
+mt program is tailored for SCSI
+tapes, it can also be used with other Linux tape drivers using the same
+ioctls (some of the commands may not work with all drivers).
 
 ## stinit
 
@@ -56,11 +56,12 @@ as example when writing descriptions for the tape drives in a
 system. NOTE that the examples by no means specify what are the
 "correct" parameters for different types of devices.
 
-The program is configured for maximum of 32 tapes and 4 modes (the
-default Linux configuration). If the kernel is configured for
-different number of tape modes, the definitions `MAX_TAPES` and
-`NBR_MODES` in `stinit.c` should be configured accordingly. (With 8 bit
-minor numbers `NBR_MODES * MAX_TAPES == 128`.)
+The program is configured for the default Linux `st` driver layout of 4
+modes (`ST_NBR_MODE_BITS` = 2) and up to 131,072 tape drives using
+Linux 2.6+ extended minor numbers. If the kernel is configured for a
+different number of tape modes (`ST_NBR_MODE_BITS` in
+`drivers/scsi/st.h`), adjust `ST_NBR_MODE_BITS` in `stinit.c` (and
+`mt.c`) accordingly.
 
 ## Contents
 

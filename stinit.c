@@ -51,6 +51,21 @@ typedef struct _modepar_tr {
     int defs_for_writes;
 } modepar_tr;
 
+/* From linux/drivers/scsi/st.[ch] */
+#define ST_NBR_MODE_BITS 2
+#define ST_NBR_MODES (1 << ST_NBR_MODE_BITS)
+#define ST_MODE_SHIFT (7 - ST_NBR_MODE_BITS)
+#define ST_MODE_MASK ((ST_NBR_MODES - 1) << ST_MODE_SHIFT)
+#define ST_MAX_TAPES (1 << (20 - (ST_NBR_MODE_BITS + 1)))
+#define TAPE_NR(minor)                                                   \
+    ((int)((((unsigned int)(minor) & ~255U) >> (ST_NBR_MODE_BITS + 1)) | \
+           ((unsigned int)(minor) & ((1U << ST_MODE_SHIFT) - 1))))
+#define TAPE_MODE(minor) \
+    ((int)(((unsigned int)(minor) & ST_MODE_MASK) >> ST_MODE_SHIFT))
+
+#define MAX_DEVFS_TAPES 32
+#define NBR_MODES ST_NBR_MODES
+
 typedef struct _devdef_tr {
     int do_rewind;
     int drive_buffering;
@@ -60,15 +75,12 @@ typedef struct _devdef_tr {
     int nowait;
     int weof_nowait;
     int sili;
-    modepar_tr modedefs[4];
+    modepar_tr modedefs[NBR_MODES];
 } devdef_tr;
 
 
 #define DEFMAX 2048
 #define LINEMAX 256
-
-#define MAX_TAPES 32
-#define NBR_MODES 4
 
 /* The results of do_inquiry() and define_tape(); TAPE_NOT_FOUND means
    that there is no such tape, as opposed to a tape that failed */
@@ -811,7 +823,7 @@ static int tapenum(char *name)
         }
         if (!S_ISCHR(statbuf.st_mode) || major(statbuf.st_rdev) != SCSI_TAPE_MAJOR)
             return (-1);
-        dev = minor(statbuf.st_rdev) & 31;
+        dev = TAPE_NR(minor(statbuf.st_rdev));
         return dev;
     } else { /* Search from the device directories */
         for (dvd = devdirs; dvd->dir[0] != 0; dvd++) {
@@ -830,7 +842,7 @@ static int tapenum(char *name)
                     }
                     if (!S_ISCHR(statbuf.st_mode) || major(statbuf.st_rdev) != SCSI_TAPE_MAJOR)
                         continue;
-                    dev = minor(statbuf.st_rdev) & 31;
+                    dev = TAPE_NR(minor(statbuf.st_rdev));
                     closedir(dirp);
                     return dev;
                 }
@@ -855,7 +867,8 @@ static int accept_tape_name(char *name)
 
 static int find_devfiles(int tapeno, char **names)
 {
-    int dev, mode, found;
+    unsigned int dev;
+    int mode, found;
     int non_rew[NBR_MODES];
     struct dirent *dent;
     DIR *dirp;
@@ -864,7 +877,7 @@ static int find_devfiles(int tapeno, char **names)
     static const devdir *dvd;
     const devdir *dvp;
     int tmpdevdirsindex = 0;
-    static devdir tmpdevdirs[MAX_TAPES + 1];
+    static devdir tmpdevdirs[MAX_DEVFS_TAPES + 1];
     struct stat statbuf;
 
     for (found = 0; found < NBR_MODES; found++) {
@@ -882,7 +895,7 @@ static int find_devfiles(int tapeno, char **names)
                          sizeof(tmpdevdirs[tmpdevdirsindex].dir), "%s/%s",
                          DEVFS_PATH, dent->d_name);
                 tmpdevdirs[tmpdevdirsindex].selective_scan = FALSE;
-                if (++tmpdevdirsindex == MAX_TAPES)
+                if (++tmpdevdirsindex == MAX_DEVFS_TAPES)
                     break;
             }
             tmpdevdirs[tmpdevdirsindex].dir[0] = 0;
@@ -914,9 +927,9 @@ static int find_devfiles(int tapeno, char **names)
             if (!S_ISCHR(statbuf.st_mode) || major(statbuf.st_rdev) != SCSI_TAPE_MAJOR)
                 continue;
             dev = minor(statbuf.st_rdev);
-            if ((dev & 31) != tapeno)
+            if (TAPE_NR(dev) != tapeno)
                 continue;
-            mode = (dev & 127) >> 5;
+            mode = TAPE_MODE(dev);
             if (non_rew[mode])
                 continue;
             if (*names[mode] == '\0')
@@ -1207,7 +1220,7 @@ int main(int argc, char **argv)
     } else { /* Initialize all SCSI tapes, up to the first missing one */
         int initialized = 0, failed = 0, result;
 
-        for (tapeno = 0; tapeno < MAX_TAPES; tapeno++) {
+        for (tapeno = 0; tapeno < ST_MAX_TAPES; tapeno++) {
             result = define_tape(tapeno, dbf, &defs, FALSE);
             if (result == TAPE_NOT_FOUND)
                 break;
