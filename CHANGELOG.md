@@ -12,6 +12,14 @@ work as before (`eo` was already ambiguous with `eod`). Scripts that
 abbreviated `weof` as `we` or `weo` should be updated to use `weof`
 (Iustin Pop).
 
+### Bug fixes
+
+- stinit: decode Linux 2.6+ extended SCSI tape minor numbers and raise
+  the automatic scan limit from 32 drives to the kernel's 131,072-drive
+  limit (`ST_MAX_TAPES`); previously, drives numbered 32 and higher
+  could not be found by index and aliased to drives 0-31 when named by
+  device file (Iustin Pop).
+
 ### Minor changes
 
 - mt: add `weofi` and `eofi` commands (using the `MTWEOFI` ioctl) to
