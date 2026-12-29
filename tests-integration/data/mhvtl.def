@@ -1,0 +1,24 @@
+# stinit definitions for the mt-st mhvtl integration test drives
+manufacturer="IBM" model="ULT3580-TD8" {
+scsi2logical=1
+can-bsr=1
+auto-lock=0
+two-fms=0
+drive-buffering=1
+buffer-writes
+read-ahead=1
+async-writes=1
+can-partitions=1
+fast-eod=1
+sili=1
+mode1 blocksize=0 compression=1
+}
+
+manufacturer="IBM" model="ULT3580-TDA" {
+scsi2logical=1
+can-bsr=1
+buffer-writes
+async-writes=1
+sili=1
+mode1 blocksize=0 compression=1
+}

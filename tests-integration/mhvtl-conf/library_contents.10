@@ -1,0 +1,17 @@
+VERSION: 2
+
+Drive 1:
+Drive 2:
+
+Picker 1:
+
+MAP 1:
+
+# Slot 1: writable LTO-8 cartridge
+Slot 1: TST001L8
+# Slot 2: write-protected LTO-8 cartridge (marked via edit_tape -w on)
+Slot 2: TST002L8
+# Slot 3: LTO-10 standard cartridge (density code 0x62)
+Slot 3: TST003LA
+# Slot 4: LTO-10P Premium cartridge (density code 0x63)
+Slot 4: TST004PA
