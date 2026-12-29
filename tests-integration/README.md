@@ -37,7 +37,7 @@ kernel headers. See `.github/workflows/ci.yml` for the pinned `MHVTL_REF`.
      libtcmu2 sg3-utils lsscsi mtx shelltestrunner
    # If your cloud/minimal kernel splits st.ko out:
    modinfo st || sudo apt-get install -y "linux-modules-extra-$(uname -r)"
-   sudo modprobe st target_core_user tcm_loop
+   sudo modprobe -a st target_core_user tcm_loop
    ```
 
 2. Build, install, and start `mhvtl` with the test library config:
