@@ -1,5 +1,10 @@
 # stinit definitions for the mt-st mhvtl integration test drives
 manufacturer="IBM" model="ULT3580-TD8" {
+timeout=900
+long-timeout=14400
+cleaning=0
+no-wait=0
+weof-no-wait=0
 scsi2logical=1
 can-bsr=1
 auto-lock=0
@@ -7,11 +12,14 @@ two-fms=0
 drive-buffering=1
 buffer-writes
 read-ahead=1
-async-writes=1
 can-partitions=1
 fast-eod=1
 sili=1
-mode1 blocksize=0 compression=1
+noblklimits=0
+sysv=0
+defs-for-writes=0
+mode1 blocksize=0 compression=1 async-writes=1
+mode2 blocksize=512 density=0 compression=0 async-writes=0
 }
 
 manufacturer="IBM" model="ULT3580-TDA" {

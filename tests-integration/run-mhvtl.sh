@@ -21,10 +21,18 @@ CHANGER="${CHANGER:-$(lsscsi -g | awk '/mediumx .*L700/ {print $NF; exit}')}"
 DRIVE8_ST="${DRIVE8_ST:-$(lsscsi -g | awk '/tape .*ULT3580-TD8/ {print $(NF-1); exit}')}"
 [ -n "$DRIVE8_ST" ] || { echo "error: no ULT3580-TD8 tape drive found" >&2; exit 1; }
 DRIVE8_NST="/dev/n$(basename "$DRIVE8_ST")"
+DRIVE8_BASE="$(basename "$DRIVE8_NST")"
+DRIVE8_NUM="${DRIVE8_ST#/dev/st}"
+DRIVE8_MODE2="${DRIVE8_NST}l"
 
 DRIVE10_ST="${DRIVE10_ST:-$(lsscsi -g | awk '/tape .*ULT3580-TDA/ {print $(NF-1); exit}')}"
 [ -n "$DRIVE10_ST" ] || { echo "error: no ULT3580-TDA tape drive found" >&2; exit 1; }
 DRIVE10_NST="/dev/n$(basename "$DRIVE10_ST")"
+
+WORKDIR="$(mktemp -d -t mt-st-integ.XXXXXX)"
+printf 'data for partition 0\n' > "$WORKDIR/part0.txt"
+printf 'first file in partition 1\n' > "$WORKDIR/part1a.txt"
+printf 'second file in partition 1\n' > "$WORKDIR/part1b.txt"
 
 unload_dte_if_full() {
 	local dte="$1" nst="$2"
@@ -33,6 +41,7 @@ unload_dte_if_full() {
 	if [ -n "$line" ]; then
 		src="$(echo "$line" | sed -nE 's/.*Storage Element ([0-9]+) Loaded.*/\1/p')"
 		if ./mt -f "$nst" status 2>/dev/null | grep -q 'ONLINE'; then
+			./mt -f "$nst" unlock 2>/dev/null || true
 			./mt -f "$nst" eject 2>/dev/null || true
 		fi
 		if [ -n "$src" ]; then
@@ -46,11 +55,13 @@ unload_dte_if_full() {
 cleanup() {
 	unload_dte_if_full 0 "$DRIVE8_NST"
 	unload_dte_if_full 1 "$DRIVE10_NST"
+	rm -rf "$WORKDIR"
 }
 trap cleanup EXIT
 
 # Ensure both drives start empty so all slot numbers are visible in mtx status.
-cleanup
+unload_dte_if_full 0 "$DRIVE8_NST"
+unload_dte_if_full 1 "$DRIVE10_NST"
 
 STATUS="$(mtx -f "$CHANGER" status)"
 find_slot() {
@@ -85,13 +96,17 @@ echo "Running shelltest integration suite"
 echo "================================================================"
 tests-integration/mhvtl-tape.sh load "$CHANGER" "$SLOT_L8" 0 "$DRIVE8_NST"
 
-shelltest -a \
+shelltest -a -o 30 \
 	"-DTAPE8_NOREW=$DRIVE8_NST" \
 	"-DTAPE8_REW=$DRIVE8_ST" \
+	"-DTAPE8_MODE2=$DRIVE8_MODE2" \
+	"-DTAPE8_BASE=$DRIVE8_BASE" \
+	"-DTAPE8_NUM=$DRIVE8_NUM" \
 	"-DTAPE10_NOREW=$DRIVE10_NST" \
 	"-DCHANGER=$CHANGER" \
 	"-DSLOT_L8=$SLOT_L8" \
 	"-DSLOT_WP=$SLOT_WP" \
 	"-DSLOT_LA=$SLOT_LA" \
 	"-DSLOT_PA=$SLOT_PA" \
+	"-DWORKDIR=$WORKDIR" \
 	tests-integration/mt-mhvtl.test
