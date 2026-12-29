@@ -249,6 +249,24 @@ kernels, a negative argument formats the tape with one partition. The tape
 drive must be able to format partitioned tapes with
 initiator-specified partition size and partition support
 must be enabled for the drive.
+.IP
+In the Linux
+.I st
+driver, a
+.I count
+of 1 (or \-1 on kernel 4.6 and newer) requests fixed data partitions
+(FDP, using the drive's built-in partition sizes) rather than a 1 MB
+initiator-defined partition (IDP). On SCSI-3 and newer drives, the driver
+divides the absolute value of
+.I count
+by 1000 and sends gigabyte units (10^9 bytes) whenever the drive
+advertises unit scaling and the value is a multiple of 1000 (required on
+drives such as IBM TS1140/TS1150 that do not support megabyte units; note
+that
+.BR mt 's
+.I k
+suffix means 1024, not 1000), or unconditionally for values of 65534 MB or
+larger (truncating to whole gigabytes).
 .IP load
 (SCSI tapes) Send the load command to the tape drive. The drives usually load the
 tape when a new cartridge is inserted. The argument
