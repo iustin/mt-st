@@ -43,10 +43,12 @@ kernel headers. See `.github/workflows/ci.yml` for the pinned `MHVTL_REF`.
 2. Build, install, and start `mhvtl` with the test library config:
 
    ```sh
-   git clone https://github.com/markh794/mhvtl.git /tmp/mhvtl
-   git -C /tmp/mhvtl checkout <MHVTL_REF>
-   make -C /tmp/mhvtl TCMU=1
-   sudo make -C /tmp/mhvtl TCMU=1 install-user
+   MHVTL_DIR="$(mktemp -d)"
+   git clone https://github.com/markh794/mhvtl.git "$MHVTL_DIR"
+   git -C "$MHVTL_DIR" checkout <MHVTL_REF>
+   make -C "$MHVTL_DIR" TCMU=1
+   sudo make -C "$MHVTL_DIR" TCMU=1 install-user
+   rm -rf "$MHVTL_DIR"
    sudo systemd-tmpfiles --create || true
    sudo install -m 644 tests-integration/mhvtl-conf/device.conf /etc/mhvtl/device.conf
    sudo install -m 644 tests-integration/mhvtl-conf/library_contents.10 /etc/mhvtl/library_contents.10
