@@ -250,14 +250,14 @@ drive must be able to format partitioned tapes with
 initiator-specified partition size and partition support
 must be enabled for the drive.
 .IP
-In the Linux
+Since kernel version 4.6, in the Linux
 .I st
 driver, a
 .I count
-of 1 (or \-1 on kernel 4.6 and newer) requests fixed data partitions
-(FDP, using the drive's built-in partition sizes) rather than a 1 MB
-initiator-defined partition (IDP). On SCSI-3 and newer drives, the driver
-divides the absolute value of
+of 1 or \-1 requests fixed data partitions (FDP, using the drive's
+built-in partition sizes) rather than a 1 MB initiator-defined partition
+(IDP). Also since 4.6, on SCSI-3 and newer drives, the driver divides the
+absolute value of
 .I count
 by 1000 and sends gigabyte units (10^9 bytes) whenever the drive
 advertises unit scaling and the value is a multiple of 1000 (required on
