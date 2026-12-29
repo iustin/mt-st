@@ -65,6 +65,7 @@ jobs:
         uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           name: codecov-gcc
+          flags: unittests
           fail_ci_if_error: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
           verbose: true
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -104,3 +105,89 @@ jobs:
 
       - name: Run tests
         run: make check
+
+  integration:
+    name: Integration tests (mhvtl)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CC: gcc
+      # Pin an immutable mhvtl commit rather than master HEAD for
+      # reproducibility and supply-chain safety (TCMU landed after the
+      # 1.8-0_release tag).
+      MHVTL_REF: d46cf96a7d7c484805cc5ee908102b13a86714a6
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install dependencies and kernel modules
+        run: |
+          sudo apt-get update
+          sudo apt-get install -yy \
+            zlib1g-dev libudev-dev pkg-config liblz4-dev libzstd-dev \
+            libtcmu2 sg3-utils lsscsi mtx shelltestrunner
+          if ! modinfo st >/dev/null 2>&1; then
+            sudo apt-get install -yy "linux-modules-extra-$(uname -r)"
+          fi
+          sudo modprobe st
+          sudo modprobe target_core_user
+          sudo modprobe tcm_loop
+
+      - name: Build, configure, and start mhvtl (TCMU backend)
+        run: |
+          git clone https://github.com/markh794/mhvtl.git /tmp/mhvtl
+          git -C /tmp/mhvtl checkout "$MHVTL_REF"
+          make -C /tmp/mhvtl TCMU=1
+          sudo make -C /tmp/mhvtl TCMU=1 install-user
+          sudo systemd-tmpfiles --create || true
+          sudo install -m 644 tests-integration/mhvtl-conf/device.conf /etc/mhvtl/device.conf
+          sudo install -m 644 tests-integration/mhvtl-conf/library_contents.10 /etc/mhvtl/library_contents.10
+          sudo rm -f /etc/mhvtl/library_contents.30
+          sudo sed -i '/^MHVTL_BACKEND=/d;/^CAPACITY=/d' /etc/mhvtl/mhvtl.conf
+          printf 'MHVTL_BACKEND=tcmu\nCAPACITY=10\n' | sudo tee -a /etc/mhvtl/mhvtl.conf
+          sudo make_vtl_media --create-dir --force
+          sudo edit_tape -l 10 -m TST002L8 -w on
+          sudo systemctl daemon-reload
+          sudo systemctl start mhvtl.target
+          for _ in $(seq 1 60); do
+            if lsscsi 2>/dev/null | grep -q 'mediumx .*L700' && \
+               lsscsi 2>/dev/null | grep -q 'tape .*ULT3580-TD8' && \
+               lsscsi 2>/dev/null | grep -q 'tape .*ULT3580-TDA'; then
+              break
+            fi
+            sleep 1
+          done
+          lsscsi -g
+
+      - name: Build mt-st with coverage
+        run: make CFLAGS="-Wall -Wextra -Werror -coverage"
+
+      - name: Run mhvtl integration tests under coverage
+        run: |
+          sudo make integration-check
+          sudo chown -R "$(id -u):$(id -g)" .
+
+      - name: Upload integration coverage to Codecov
+        if: github.actor != 'dependabot[bot]'
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        with:
+          name: codecov-mhvtl
+          flags: integration
+          fail_ci_if_error: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+          verbose: true
+          token: ${{ secrets.CODECOV_TOKEN }}
+
+      - name: Re-run integration tests under ASan and UBSan
+        run: |
+          make clean
+          make CC=clang CFLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -O1 -fno-omit-frame-pointer -g"
+          sudo UBSAN_OPTIONS=exitcode=99 SKIP_WORKFLOW=1 make integration-check
+
+      - name: Dump mhvtl diagnostics on failure
+        if: failure()
+        run: |
+          sudo systemctl status mhvtl.target mhvtl-load-modules.service mhvtl-tcmu-handler.service mhvtl-media.service --no-pager || true
+          sudo journalctl -u 'mhvtl*' -u 'vtltape*' -u 'vtllibrary*' --no-pager -n 100 || true
+          lsscsi -g || true
+          lsmod | grep -E 'st|tcm|target|mhvtl|sg' || true
+          sudo dmesg | tail -n 50 || true
