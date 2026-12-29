@@ -512,6 +512,7 @@ tar -tf TAPE8_NOREW
 >>>= 0
 
 ./mt -f TAPE8_NOREW setpartition 1
+>>>2 /Invalid argument/
 >>>= 2
 
 # ---------- Short erase and unload (DR_OPEN) ----------
