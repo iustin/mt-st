@@ -11,6 +11,11 @@ to every change, however small.
   (the `shelltest` command).
 - `make san-check` runs the test suite under the address, memory and
   undefined behaviour sanitizers, like the CI does. It needs `clang`.
+- `make integration-check` runs the end-to-end integration test suite in
+  `tests-integration/` against a running `mhvtl` virtual tape library
+  (using the real Linux `st` kernel driver). It requires root and an
+  active `mhvtl` setup (see `tests-integration/README.md`), and runs
+  automatically in GitHub Actions CI.
 
 ## Rules
 
@@ -21,11 +26,16 @@ to every change, however small.
    (buffer overflows, integer overflows) only show up there.
 
 2. **Always add tests.** Every bug fix and every behaviour change needs
-   a test that covers it, unless it really can't be tested without
-   tape hardware (in which case, say so explicitly).
-   - Tests are [shelltest](https://github.com/simonmichael/shelltestrunner)
-     files in `tests/*.test`; test input files (e.g. stinit definition
-     files) go in `tests/data/`.
+   a test that covers it, unless it really can't be tested even with
+   `mhvtl` (in which case, say so explicitly).
+   - Fast, unprivileged CLI and parser tests are
+     [shelltest](https://github.com/simonmichael/shelltestrunner) files
+     in `tests/*.test`; test input files (e.g. stinit definition files)
+     go in `tests/data/`.
+   - End-to-end tests that exercise Linux `st` ioctls, `SG_IO`, or
+     sysfs live in `tests-integration/mt-mhvtl.test` (and, when useful,
+     the verbose walkthrough in `tests-integration/workflow.sh`) and are
+     verified by the `Integration tests (mhvtl)` CI job.
    - For a bug fix, check that the new test fails without the fix and
      passes with it.
    - Test both the success and the error paths (expected output and

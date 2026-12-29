@@ -58,6 +58,10 @@ abbreviated `weof` as `we` or `weo` should be updated to use `weof`
   (Iustin Pop).
 - stinit: remove obsolete devfs (`/dev/tapes`) device discovery support
   (devfs was removed from the Linux kernel in 2.6.18) (Iustin Pop).
+- Tests/CI: add an `mhvtl`-based end-to-end integration test suite
+  (`make integration-check`) and GitHub Actions job (with coverage and
+  ASan/UBSan) exercising `mt` and `stinit` against real Linux `st`
+  virtual LTO-8 and LTO-10 drives via TCMU (Iustin Pop).
 
 ## Changes in version 1.10 (Fri, 18 Dec 2026)
 
