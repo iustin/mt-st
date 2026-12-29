@@ -1,0 +1,214 @@
+# Integration tests for mt and stinit against live mhvtl LTO-8 and LTO-10 drives.
+# Invoked via tests-integration/run-mhvtl.sh with TAPE8_NOREW, TAPE8_REW,
+# TAPE10_NOREW, CHANGER, SLOT_L8, SLOT_WP, SLOT_LA, and SLOT_PA defined.
+
+# ---------- LTO-8 drive (writable cartridge at BOT) ----------
+
+./mt -f TAPE8_NOREW status
+>>> /BOT.*ONLINE/
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> /File number=0, block number=0/
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> /Density code 0x5e \(LTO-8\)\./
+>>>= 0
+
+# Show driver options from sysfs
+./mt -f TAPE8_NOREW stshowoptions
+>>> /^The options set:/
+>>>= 0
+
+# Toggle driver options via stsetoptions / stclearoptions and verify in sysfs
+./mt -f TAPE8_NOREW stsetoptions async-writes
+>>>= 0
+
+./mt -f TAPE8_NOREW stshowoptions
+>>> /async-writes/
+>>>= 0
+
+./mt -f TAPE8_NOREW stclearoptions async-writes
+>>>= 0
+
+./mt -f TAPE8_NOREW stshowoptions
+>>> !/async-writes/
+>>>= 0
+
+# Configure the drive with stinit via SG_IO INQUIRY matching
+./stinit -v -f tests-integration/data/mhvtl.def TAPE8_NOREW
+>>> /The manufacturer is 'IBM', product is 'ULT3580-TD8'/
+>>>2
+>>>= 0
+
+# Scan all drives with no device arguments
+./stinit -v -f tests-integration/data/mhvtl.def
+>>> /stinit, processing tape 0/
+>>>2 /Initialized 2 tape devices\./
+>>>= 0
+
+# Verify options applied by stinit appear in sysfs
+./mt -f TAPE8_NOREW stshowoptions
+>>> /buffer-writes.*async-writes.*read-ahead.*fast-eod.*can-bsr.*can-partitions.*scsi2logical.*sili/
+>>>= 0
+
+# Fixed vs variable block size
+./mt -f TAPE8_NOREW setblk 512
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> /Tape block size 512 bytes\./
+>>>= 0
+
+./mt -f TAPE8_NOREW setblk 0
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> /Tape block size 0 bytes\./
+>>>= 0
+
+# Compression control
+./mt -f TAPE8_NOREW compression 1
+>>>= 0
+
+./mt -f TAPE8_NOREW compression 0
+>>>= 0
+
+# Write two files using both weof and weofi (immediate EOF)
+./mt -f TAPE8_NOREW rewind
+>>>= 0
+
+dd if=/dev/zero bs=4096 count=4 of=TAPE8_NOREW status=none
+>>>= 0
+
+./mt -f TAPE8_NOREW weof 1
+>>>= 0
+
+dd if=/dev/zero bs=4096 count=4 of=TAPE8_NOREW status=none
+>>>= 0
+
+./mt -f TAPE8_NOREW weofi 1
+>>>= 0
+
+# Query logical block position
+./mt -f TAPE8_NOREW tell
+>>> /^At block [1-9][0-9]*\./
+>>>= 0
+
+# Rewind to BOT and verify file/block numbers
+./mt -f TAPE8_NOREW rewind
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> /File number=0, block number=0/
+>>>= 0
+
+# Forward-space to file 1
+./mt -f TAPE8_NOREW fsf 1
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> /File number=1, block number=0/
+>>>= 0
+
+# stshowoptions on the rewinding device must use stat(), not open(), so
+# it must NOT rewind the tape back to file 0
+./mt -f TAPE8_REW stshowoptions
+>>> /^The options set:/
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> /File number=1, block number=0/
+>>>= 0
+
+# Seek to block 0 (BOT), then asf to file 1
+./mt -f TAPE8_NOREW seek 0
+>>>= 0
+
+./mt -f TAPE8_NOREW tell
+>>> /^At block 0\./
+>>>= 0
+
+./mt -f TAPE8_NOREW asf 1
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> /File number=1, block number=0/
+>>>= 0
+
+# Seek to end-of-data
+./mt -f TAPE8_NOREW eod
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> /EOD/
+>>>= 0
+
+# Rewind and short-erase (count=0)
+./mt -f TAPE8_NOREW rewind
+>>>= 0
+
+./mt -f TAPE8_NOREW erase 0
+>>>= 0
+
+# Eject and unload cartridge, then verify empty-drive status (DR_OPEN)
+./mt -f TAPE8_NOREW rewind
+>>>= 0
+
+./mt -f TAPE8_NOREW eject
+>>>= 0
+
+mtx -f CHANGER unload SLOT_L8 0
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> /DR_OPEN/
+>>>= 0
+
+# ---------- Write-protected cartridge ----------
+
+tests-integration/mhvtl-tape.sh load CHANGER SLOT_WP 0 TAPE8_NOREW
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> /WR_PROT.*ONLINE/
+>>>= 0
+
+# Write commands must fail with EROFS on a write-protected tape
+./mt -f TAPE8_NOREW weof 1
+>>>2 /Read-only file system/
+>>>= 1
+
+./mt -f TAPE8_NOREW weofi 1
+>>>2 /Read-only file system/
+>>>= 1
+
+./mt -f TAPE8_NOREW erase 0
+>>>2 /Read-only file system/
+>>>= 1
+
+tests-integration/mhvtl-tape.sh unload CHANGER SLOT_WP 0 TAPE8_NOREW
+>>>= 0
+
+# ---------- LTO-10 drive (0x62 LTO-10 and 0x63 LTO-10P) ----------
+
+tests-integration/mhvtl-tape.sh load CHANGER SLOT_LA 1 TAPE10_NOREW
+>>>= 0
+
+./mt -f TAPE10_NOREW status
+>>> /Density code 0x62 \(LTO-10\)\./
+>>>= 0
+
+tests-integration/mhvtl-tape.sh unload CHANGER SLOT_LA 1 TAPE10_NOREW
+>>>= 0
+
+tests-integration/mhvtl-tape.sh load CHANGER SLOT_PA 1 TAPE10_NOREW
+>>>= 0
+
+./mt -f TAPE10_NOREW status
+>>> /Density code 0x63 \(LTO-10P\)\./
+>>>= 0
+
+tests-integration/mhvtl-tape.sh unload CHANGER SLOT_PA 1 TAPE10_NOREW
+>>>= 0

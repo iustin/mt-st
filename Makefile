@@ -30,6 +30,13 @@ DISTFILES = \
 
 TESTFILES = $(wildcard tests/*.test)
 TESTDATAFILES = $(wildcard tests/data/*)
+INTEG_FILES = tests-integration/README.md tests-integration/mt-mhvtl.test
+INTEG_SCRIPTS = \
+	tests-integration/mhvtl-tape.sh \
+	tests-integration/run-mhvtl.sh \
+	tests-integration/workflow.sh
+INTEG_DATAFILES = $(wildcard tests-integration/data/*)
+INTEG_CONFFILES = $(wildcard tests-integration/mhvtl-conf/*)
 
 VERSION=1.10
 RELEASEDIR=mt-st-$(VERSION)
@@ -62,9 +69,16 @@ dist:
 	DIST="$$BASE/$(RELEASEDIR)" && \
 	mkdir "$$DIST" && \
 	mkdir "$$DIST/tests" && mkdir "$$DIST/tests/data" && \
+	mkdir "$$DIST/tests-integration" && \
+	mkdir "$$DIST/tests-integration/data" && \
+	mkdir "$$DIST/tests-integration/mhvtl-conf" && \
 	  $(INSTALL) -m 0644 -p -t "$$DIST/" $(DISTFILES) && \
 	  $(INSTALL) -m 0644 -p -t "$$DIST/tests" $(TESTFILES) && \
 	  $(INSTALL) -m 0644 -p -t "$$DIST/tests/data" $(TESTDATAFILES) && \
+	  $(INSTALL) -m 0644 -p -t "$$DIST/tests-integration" $(INTEG_FILES) && \
+	  $(INSTALL) -m 0755 -p -t "$$DIST/tests-integration" $(INTEG_SCRIPTS) && \
+	  $(INSTALL) -m 0644 -p -t "$$DIST/tests-integration/data" $(INTEG_DATAFILES) && \
+	  $(INSTALL) -m 0644 -p -t "$$DIST/tests-integration/mhvtl-conf" $(INTEG_CONFFILES) && \
 	tar czvf $(TARFILE) -C "$$BASE" \
 	  --owner root --group root \
 	  $(RELEASEDIR)
@@ -89,6 +103,10 @@ distcheck: dist
 
 check: $(PROGS)
 	shelltest -DVERSION=$(VERSION) tests
+
+# End-to-end integration tests against a running mhvtl instance (requires root).
+integration-check: $(PROGS)
+	tests-integration/run-mhvtl.sh
 
 # Run the test suite under each of the sanitizers, like the "sanitizers"
 # job in .github/workflows/ci.yml does; keep the flags below in sync with
@@ -133,4 +151,4 @@ clean:
 reindent:
 	clang-format -i mt.c stinit.c
 
-.PHONY: dist distcheck clean reindent san-check
+.PHONY: dist distcheck clean reindent san-check integration-check
