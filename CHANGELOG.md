@@ -56,6 +56,8 @@ abbreviated `weof` as `we` or `weo` should be updated to use `weof`
   option descriptions, and update stale kernel version and
   `drivers/scsi/README.st` references in `stinit(8)` and `README.md`
   (Iustin Pop).
+- stinit: remove obsolete devfs (`/dev/tapes`) device discovery support
+  (devfs was removed from the Linux kernel in 2.6.18) (Iustin Pop).
 
 ## Changes in version 1.10 (Fri, 18 Dec 2026)
 
