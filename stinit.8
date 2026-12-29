@@ -55,10 +55,7 @@ still initialized, and the exit status is 1. Note that a mode for a
 device is not initialized if the corresponding device file is not
 found even if a matching description for the mode exists. The
 non-rewind device is preferred over the auto-rewind device for each
-mode. If the directory
-.I /dev/tapes
-is found, the devfs filesystem is assumed to be mounted on /dev. Otherwise,
-the directories
+mode. The directories
 .I /dev/scsi
 and
 .I /dev
@@ -74,7 +71,6 @@ the name in the device directories
 /dev/scsi
 and
 .I /dev.
-Only full path names are supported with devfs.
 .PP
 .SH THE CONFIGURATION FILE
 The configuration file is a simple text file that contains

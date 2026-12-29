@@ -63,7 +63,6 @@ typedef struct _modepar_tr {
 #define TAPE_MODE(minor) \
     ((int)(((unsigned int)(minor) & ST_MODE_MASK) >> ST_MODE_SHIFT))
 
-#define MAX_DEVFS_TAPES 32
 #define NBR_MODES ST_NBR_MODES
 
 typedef struct _devdef_tr {
@@ -93,13 +92,10 @@ static int verbose = 0;
 
 /* The device directories being searched */
 typedef struct {
-    char dir[PATH_MAX];
+    const char *dir;
     int selective_scan;
 } devdir;
-static devdir devdirs[] = { { "/dev/scsi", 0 }, { "/dev", 1 }, { "", 0 } };
-
-#define DEVFS_PATH "/dev/tapes"
-#define DEVFS_TAPEFMT DEVFS_PATH "/tape%d"
+static const devdir devdirs[] = { { "/dev/scsi", 0 }, { "/dev", 1 }, { "", 0 } };
 
 /* The partial names of the tape devices being included in the
    search in selective scan */
@@ -874,10 +870,7 @@ static int find_devfiles(int tapeno, char **names)
     DIR *dirp;
     char tmpname[PATH_MAX];
     const char *dn;
-    static const devdir *dvd;
     const devdir *dvp;
-    int tmpdevdirsindex = 0;
-    static devdir tmpdevdirs[MAX_DEVFS_TAPES + 1];
     struct stat statbuf;
 
     for (found = 0; found < NBR_MODES; found++) {
@@ -885,28 +878,7 @@ static int find_devfiles(int tapeno, char **names)
         non_rew[found] = FALSE;
     }
 
-    if (dvd == NULL && !stat(DEVFS_PATH, &statbuf)) {
-        if (S_ISDIR(statbuf.st_mode) && (dirp = opendir(DEVFS_PATH)) != NULL) {
-            /* Assume devfs, one directory for each tape */
-            for (; (dent = readdir(dirp)) != NULL;) {
-                if (!strcmp(dent->d_name, ".") || !strcmp(dent->d_name, ".."))
-                    continue;
-                snprintf(tmpdevdirs[tmpdevdirsindex].dir,
-                         sizeof(tmpdevdirs[tmpdevdirsindex].dir), "%s/%s",
-                         DEVFS_PATH, dent->d_name);
-                tmpdevdirs[tmpdevdirsindex].selective_scan = FALSE;
-                if (++tmpdevdirsindex == MAX_DEVFS_TAPES)
-                    break;
-            }
-            tmpdevdirs[tmpdevdirsindex].dir[0] = 0;
-            closedir(dirp);
-            dvd = &tmpdevdirs[0];
-        }
-    }
-    if (dvd == NULL)
-        dvd = devdirs;
-
-    for (found = 0, dvp = dvd; found < NBR_MODES && dvp->dir[0] != 0; dvp++) {
+    for (found = 0, dvp = devdirs; found < NBR_MODES && dvp->dir[0] != 0; dvp++) {
         dn = dvp->dir;
         if ((dirp = opendir(dn)) == NULL)
             continue;
