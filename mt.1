@@ -347,6 +347,8 @@ Allowed only for the superuser.
 .IP stshowoptions
 (SCSI tapes) Print the currently enabled options for the device. Requires
 kernel version >= 2.6.26 and sysfs must be mounted at /sys.
+This command reads sysfs without opening the tape device, so it works
+while the drive is in use and does not rewind auto-rewind devices.
 .IP stwrthreshold
 (SCSI tapes) Set the write threshold for the tape device to
 .I count

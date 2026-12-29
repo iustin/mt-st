@@ -126,7 +126,7 @@ static cmdef_tr cmds[] = {
     { "mkpartition",    MTMKPART,       do_standard,     0,                      FD_RDWR,   ONE_ARG,   ET_ONLINE | ET_WPROT },
     { "partseek",       0,              do_partseek,     0,                      FD_RDONLY, TWO_ARGS,  ET_ONLINE            },
     { "asf",            0,              do_asf,          MTREW,                  FD_RDONLY, ONE_ARG,   ET_ONLINE            },
-    { "stshowoptions",  0,              do_show_options, 0,                      FD_RDONLY, NO_ARGS,   0                    },
+    { "stshowoptions",  0,              do_show_options, 0,                      NO_FD,     NO_ARGS,   0                    },
     { NULL,             0,              0,               0,                      NO_FD,     NO_ARGS,   0                    },
     /* clang-format on */
 };
@@ -765,7 +765,7 @@ static const char *st_formats[] = { "",  "r", "k", "s", "l", "t", "o", "u",
                                     "m", "v", "p", "x", "a", "y", "q", "z" };
 
 /* Show the options if visible in sysfs */
-static int do_show_options(int mtfd,
+static int do_show_options(int mtfd __attribute__((unused)),
                            cmdef_tr *cmd __attribute__((unused)),
                            int argc __attribute__((unused)),
                            char **argv __attribute__((unused)))
@@ -773,25 +773,25 @@ static int do_show_options(int mtfd,
     int i, fd, tapeminor, tapeno, tapemode;
     unsigned long options;
     ssize_t n;
-    struct stat stat;
+    struct stat stbuf;
     char fname[100], buf[20], *endp;
 
-    if (fstat(mtfd, &stat) < 0) {
+    if (stat(tape_name, &stbuf) < 0) {
         perror(tape_name);
         return 1;
     }
 
-    if (!(stat.st_mode & S_IFCHR)) {
+    if (!S_ISCHR(stbuf.st_mode)) {
         fprintf(stderr, "mt: not a character device.\n");
         return 1;
     }
 
-    tapeminor = minor(stat.st_rdev);
+    tapeminor = minor(stbuf.st_rdev);
     tapeno = TAPE_NR(tapeminor);
     tapemode = TAPE_MODE(tapeminor);
     tapemode <<= 4 - ST_NBR_MODE_BITS; /* from st.c */
     snprintf(fname, sizeof(fname), "/sys/class/scsi_tape/st%d%s/options", tapeno, st_formats[tapemode]);
-    /* printf("Trying file '%s' (st_rdev 0x%lx).\n", fname, stat.st_rdev); */
+    /* printf("Trying file '%s' (st_rdev 0x%lx).\n", fname, stbuf.st_rdev); */
 
     if ((fd = open(fname, O_RDONLY)) < 0 || (n = read(fd, buf, sizeof(buf) - 1)) <= 0) {
         fprintf(stderr, "Can't read the sysfs file '%s'.\n", fname);
