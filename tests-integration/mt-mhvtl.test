@@ -1,6 +1,7 @@
 # Integration tests for mt and stinit against live mhvtl LTO-8 and LTO-10 drives.
 # Invoked via tests-integration/run-mhvtl.sh with TAPE8_NOREW, TAPE8_REW,
-# TAPE10_NOREW, CHANGER, SLOT_L8, SLOT_WP, SLOT_LA, and SLOT_PA defined.
+# TAPE8_MODE2, TAPE8_BASE, TAPE8_NUM, TAPE10_NOREW, CHANGER, SLOT_L8,
+# SLOT_WP, SLOT_LA, SLOT_PA, and WORKDIR defined.
 
 # ---------- LTO-8 drive (writable cartridge at BOT) ----------
 
@@ -9,7 +10,7 @@
 >>>= 0
 
 ./mt -f TAPE8_NOREW status
->>> /File number=0, block number=0/
+>>> /File number=0, block number=0, partition=0\./
 >>>= 0
 
 ./mt -f TAPE8_NOREW status
@@ -21,7 +22,21 @@
 >>> /^The options set:/
 >>>= 0
 
-# Toggle driver options via stsetoptions / stclearoptions and verify in sysfs
+# Replace, set, and clear boolean options (by name and by numeric bitmask)
+./mt -f TAPE8_NOREW stoptions buffer-writes can-bsr
+>>>= 0
+
+./mt -f TAPE8_NOREW stshowoptions
+>>> /^The options set: buffer-writes can-bsr$/
+>>>= 0
+
+./mt -f TAPE8_NOREW stoptions 0x1
+>>>= 0
+
+./mt -f TAPE8_NOREW stshowoptions
+>>> /^The options set: buffer-writes$/
+>>>= 0
+
 ./mt -f TAPE8_NOREW stsetoptions async-writes
 >>>= 0
 
@@ -36,10 +51,33 @@
 >>> !/async-writes/
 >>>= 0
 
-# Configure the drive with stinit via SG_IO INQUIRY matching
+# Invalid and ambiguous boolean option names
+./mt -f TAPE8_NOREW stsetoptions no-such-option
+>>>2 /Illegal property name 'no-such-option'\./
+>>>= 1
+
+./mt -f TAPE8_NOREW stsetoptions a
+>>>2 /Property name 'a' ambiguous\./
+>>>= 1
+
+# ---------- stinit invocation modes and multi-mode config ----------
+
+# Explicit full device path (SG_IO INQUIRY matching)
 ./stinit -v -f tests-integration/data/mhvtl.def TAPE8_NOREW
 >>> /The manufacturer is 'IBM', product is 'ULT3580-TD8'/
 >>>2
+>>>= 0
+
+# Bare device name (exercises /dev directory lookup in tapenum)
+./stinit -v -f tests-integration/data/mhvtl.def TAPE8_BASE
+>>> /The manufacturer is 'IBM', product is 'ULT3580-TD8'/
+>>>2
+>>>= 0
+
+# Numeric tape index with -v -v and -r (rewind)
+./stinit -v -v -r -f tests-integration/data/mhvtl.def TAPE8_NUM
+>>> /Mode 1, name '\/dev\//
+>>>2 /Mode 1 definition:/
 >>>= 0
 
 # Scan all drives with no device arguments
@@ -48,18 +86,89 @@
 >>>2 /Initialized 2 tape devices\./
 >>>= 0
 
-# Verify options applied by stinit appear in sysfs
+# Verify mode 1 and mode 2 options applied by stinit appear in sysfs
 ./mt -f TAPE8_NOREW stshowoptions
 >>> /buffer-writes.*async-writes.*read-ahead.*fast-eod.*can-bsr.*can-partitions.*scsi2logical.*sili/
 >>>= 0
 
-# Fixed vs variable block size
-./mt -f TAPE8_NOREW setblk 512
+./mt -f TAPE8_MODE2 stshowoptions
+>>> !/async-writes/
+>>>= 0
+
+# ---------- Driver parameters, compression, and medium lock/load ----------
+
+./mt -f TAPE8_NOREW defblksize 0
+>>>= 0
+
+./mt -f TAPE8_NOREW defdensity 0
+>>>= 0
+
+./mt -f TAPE8_NOREW defdensity -1
+>>>= 0
+
+./mt -f TAPE8_NOREW defcompression 1
+>>>= 0
+
+./mt -f TAPE8_NOREW defcompression 0
+>>>= 0
+
+./mt -f TAPE8_NOREW defcompression -1
+>>>= 0
+
+./mt -f TAPE8_NOREW defdrvbuffer 1
+>>>= 0
+
+./mt -f TAPE8_NOREW drvbuffer 1
+>>>= 0
+
+./mt -f TAPE8_NOREW sttimeout 900
+>>>= 0
+
+./mt -f TAPE8_NOREW stlongtimeout 14400
+>>>= 0
+
+./mt -f TAPE8_NOREW stsetcln 0
+>>>= 0
+
+./mt -f TAPE8_NOREW stwrthreshold 0
+>>>= 0
+
+./mt -f TAPE8_NOREW compression 1
+>>>= 0
+
+./mt -f TAPE8_NOREW compression 0
+>>>= 0
+
+# Medium lock/unlock and eject/load cycle (reloading cartridge in drive).
+# Note: Linux st automatically unlocks the door before MTOFFL (eject), so
+# lock/unlock are exercised separately from eject/load.
+./mt -f TAPE8_NOREW lock
+>>>= 0
+
+./mt -f TAPE8_NOREW unlock
+>>>= 0
+
+./mt -f TAPE8_NOREW eject
 >>>= 0
 
 ./mt -f TAPE8_NOREW status
->>> /Tape block size 512 bytes\./
+>>> /DR_OPEN/
 >>>= 0
+
+./mt -f TAPE8_NOREW load 1
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> /ONLINE/
+>>>= 0
+
+# ---------- Variable block mode (setblk 0): exact positioning ----------
+# Layout:
+#   File 0: 4 blocks (0..3) + close FM (4)
+#   File 1 (empty): explicit weof FM (5)
+#   File 2: 4 blocks (6..9) + close FM (10)
+#   File 3 (empty): explicit weofi FM (11)
+#   EOD at block 12
 
 ./mt -f TAPE8_NOREW setblk 0
 >>>= 0
@@ -68,14 +177,6 @@
 >>> /Tape block size 0 bytes\./
 >>>= 0
 
-# Compression control
-./mt -f TAPE8_NOREW compression 1
->>>= 0
-
-./mt -f TAPE8_NOREW compression 0
->>>= 0
-
-# Write two files using both weof and weofi (immediate EOF)
 ./mt -f TAPE8_NOREW rewind
 >>>= 0
 
@@ -91,12 +192,11 @@ dd if=/dev/zero bs=4096 count=4 of=TAPE8_NOREW status=none
 ./mt -f TAPE8_NOREW weofi 1
 >>>= 0
 
-# Query logical block position
 ./mt -f TAPE8_NOREW tell
->>> /^At block [1-9][0-9]*\./
+>>> /^At block 12\.$/
 >>>= 0
 
-# Rewind to BOT and verify file/block numbers
+# Rewind to BOT and check record spacing (fsr / bsr)
 ./mt -f TAPE8_NOREW rewind
 >>>= 0
 
@@ -104,12 +204,42 @@ dd if=/dev/zero bs=4096 count=4 of=TAPE8_NOREW status=none
 >>> /File number=0, block number=0/
 >>>= 0
 
-# Forward-space to file 1
+./mt -f TAPE8_NOREW tell
+>>> /^At block 0\.$/
+>>>= 0
+
+./mt -f TAPE8_NOREW fsr 2
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> /File number=0, block number=2/
+>>>= 0
+
+./mt -f TAPE8_NOREW tell
+>>> /^At block 2\.$/
+>>>= 0
+
+./mt -f TAPE8_NOREW bsr 1
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> /File number=0, block number=1/
+>>>= 0
+
+./mt -f TAPE8_NOREW tell
+>>> /^At block 1\.$/
+>>>= 0
+
+# Forward-space to file 1 (block 5)
 ./mt -f TAPE8_NOREW fsf 1
 >>>= 0
 
 ./mt -f TAPE8_NOREW status
 >>> /File number=1, block number=0/
+>>>= 0
+
+./mt -f TAPE8_NOREW tell
+>>> /^At block 5\.$/
 >>>= 0
 
 # stshowoptions on the rewinding device must use stat(), not open(), so
@@ -122,22 +252,69 @@ dd if=/dev/zero bs=4096 count=4 of=TAPE8_NOREW status=none
 >>> /File number=1, block number=0/
 >>>= 0
 
-# Seek to block 0 (BOT), then asf to file 1
+# Space into file 2 (block 6), advance 2 records (block 8), then exercise
+# bsfm, bsf, fsfm, seek, asf, and eod
+./mt -f TAPE8_NOREW fsf 1
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> /File number=2, block number=0/
+>>>= 0
+
+./mt -f TAPE8_NOREW tell
+>>> /^At block 6\.$/
+>>>= 0
+
+./mt -f TAPE8_NOREW fsr 2
+>>>= 0
+
+./mt -f TAPE8_NOREW tell
+>>> /^At block 8\.$/
+>>>= 0
+
+./mt -f TAPE8_NOREW bsfm 1
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> /File number=2, block number=0/
+>>>= 0
+
+./mt -f TAPE8_NOREW tell
+>>> /^At block 6\.$/
+>>>= 0
+
+./mt -f TAPE8_NOREW bsf 1
+>>>= 0
+
+./mt -f TAPE8_NOREW tell
+>>> /^At block 5\.$/
+>>>= 0
+
+./mt -f TAPE8_NOREW fsfm 1
+>>>= 0
+
+./mt -f TAPE8_NOREW tell
+>>> /^At block 5\.$/
+>>>= 0
+
 ./mt -f TAPE8_NOREW seek 0
 >>>= 0
 
 ./mt -f TAPE8_NOREW tell
->>> /^At block 0\./
+>>> /^At block 0\.$/
 >>>= 0
 
-./mt -f TAPE8_NOREW asf 1
+./mt -f TAPE8_NOREW asf 2
 >>>= 0
 
 ./mt -f TAPE8_NOREW status
->>> /File number=1, block number=0/
+>>> /File number=2, block number=0/
 >>>= 0
 
-# Seek to end-of-data
+./mt -f TAPE8_NOREW tell
+>>> /^At block 6\.$/
+>>>= 0
+
 ./mt -f TAPE8_NOREW eod
 >>>= 0
 
@@ -145,14 +322,206 @@ dd if=/dev/zero bs=4096 count=4 of=TAPE8_NOREW status=none
 >>> /EOD/
 >>>= 0
 
-# Rewind and short-erase (count=0)
+./mt -f TAPE8_NOREW tell
+>>> /^At block 12\.$/
+>>>= 0
+
+# ---------- Fixed block mode (setblk 512): exact byte-to-block positioning ----------
+# Layout:
+#   File 0: 4096 / 512 = 8 blocks (0..7) + close FM (8)
+#   File 1: 2048 / 512 = 4 blocks (9..12) + close FM (13)
+#   EOD at block 14
+
+./mt -f TAPE8_NOREW rewind
+>>>= 0
+
+./mt -f TAPE8_NOREW setblk 512
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> /Tape block size 512 bytes\./
+>>>= 0
+
+dd if=/dev/zero bs=4096 count=1 of=TAPE8_NOREW status=none
+>>>= 0
+
+./mt -f TAPE8_NOREW tell
+>>> /^At block 9\.$/
+>>>= 0
+
+dd if=/dev/zero bs=2048 count=1 of=TAPE8_NOREW status=none
+>>>= 0
+
+./mt -f TAPE8_NOREW tell
+>>> /^At block 14\.$/
+>>>= 0
+
+./mt -f TAPE8_NOREW rewind
+>>>= 0
+
+./mt -f TAPE8_NOREW fsr 3
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> /File number=0, block number=3/
+>>>= 0
+
+./mt -f TAPE8_NOREW tell
+>>> /^At block 3\.$/
+>>>= 0
+
+./mt -f TAPE8_NOREW bsr 2
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> /File number=0, block number=1/
+>>>= 0
+
+./mt -f TAPE8_NOREW tell
+>>> /^At block 1\.$/
+>>>= 0
+
+./mt -f TAPE8_NOREW fsf 1
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> /File number=1, block number=0/
+>>>= 0
+
+./mt -f TAPE8_NOREW tell
+>>> /^At block 9\.$/
+>>>= 0
+
+./mt -f TAPE8_NOREW seek 11
+>>>= 0
+
+./mt -f TAPE8_NOREW tell
+>>> /^At block 11\.$/
+>>>= 0
+
+# Return to variable block mode
+./mt -f TAPE8_NOREW setblk 0
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> /Tape block size 0 bytes\./
+>>>= 0
+
+# ---------- Partitions (mkpartition, setpartition, partseek) ----------
+# Format with 2 partitions (1000 MB = 1 GB units, which mhvtl scales to half
+# of the virtual tape capacity; using a multiple of 1000 MB also makes Linux
+# st select PSUM_UNITS=10^9), write distinct tar archives to each partition,
+# jump between them, verify contents, and reformat back to a single partition.
+
+./mt -f TAPE8_NOREW rewind
+>>>= 0
+
+./mt -f TAPE8_NOREW mkpartition 1000
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> /File number=0, block number=0, partition=0\./
+>>>= 0
+
+# Write archive to partition 0 (block 0 + close FM at block 1)
+tar -cf TAPE8_NOREW -C WORKDIR part0.txt
+>>>= 0
+
+./mt -f TAPE8_NOREW tell
+>>> /^At block 2\.$/
+>>>= 0
+
+# Switch to partition 1 and write two archives (blocks 0..1 and 2..3)
+./mt -f TAPE8_NOREW setpartition 1
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> /File number=0, block number=0, partition=1\./
+>>>= 0
+
+tar -cf TAPE8_NOREW -C WORKDIR part1a.txt
+>>>= 0
+
+tar -cf TAPE8_NOREW -C WORKDIR part1b.txt
+>>>= 0
+
+./mt -f TAPE8_NOREW tell
+>>> /^At block 4\.$/
+>>>= 0
+
+# Jump back to partition 0, block 0 and verify its archive
+./mt -f TAPE8_NOREW partseek 0 0
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> /File number=0, block number=0, partition=0\./
+>>>= 0
+
+tar -tf TAPE8_NOREW
+>>> /^part0\.txt$/
+>>>= 0
+
+# Jump directly to partition 1, block 2 (second archive) and verify
+./mt -f TAPE8_NOREW partseek 1 2
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> /partition=1\./
+>>>= 0
+
+./mt -f TAPE8_NOREW tell
+>>> /^At block 2\.$/
+>>>= 0
+
+tar -tf TAPE8_NOREW
+>>> /^part1b\.txt$/
+>>>= 0
+
+# Jump to partition 1, block 0 (first archive) and verify
+./mt -f TAPE8_NOREW partseek 1 0
+>>>= 0
+
+tar -tf TAPE8_NOREW
+>>> /^part1a\.txt$/
+>>>= 0
+
+# Return to partition 0 and reformat back to a single partition
+./mt -f TAPE8_NOREW setpartition 0
+>>>= 0
+
+./mt -f TAPE8_NOREW rewind
+>>>= 0
+
+./mt -f TAPE8_NOREW mkpartition 0
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> /File number=0, block number=0, partition=0\./
+>>>= 0
+
+# Reload so the drive refreshes mode page 0x11 from the formatted medium,
+# confirming the single-partition format persists and partition 1 is gone
+./mt -f TAPE8_NOREW eject
+>>>= 0
+
+./mt -f TAPE8_NOREW load 1
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> /ONLINE/
+>>>= 0
+
+./mt -f TAPE8_NOREW setpartition 1
+>>>= 2
+
+# ---------- Short erase and unload (DR_OPEN) ----------
+
 ./mt -f TAPE8_NOREW rewind
 >>>= 0
 
 ./mt -f TAPE8_NOREW erase 0
 >>>= 0
 
-# Eject and unload cartridge, then verify empty-drive status (DR_OPEN)
 ./mt -f TAPE8_NOREW rewind
 >>>= 0
 
@@ -185,6 +554,10 @@ tests-integration/mhvtl-tape.sh load CHANGER SLOT_WP 0 TAPE8_NOREW
 >>>= 1
 
 ./mt -f TAPE8_NOREW erase 0
+>>>2 /Read-only file system/
+>>>= 1
+
+./mt -f TAPE8_NOREW mkpartition 0
 >>>2 /Read-only file system/
 >>>= 1
 
