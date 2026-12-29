@@ -237,10 +237,9 @@ partition is available only if enabled for the device, the device
 supports multiple partitions, and the tape is formatted with multiple
 partitions.
 .IP partseek
-(SCSI tapes) The tape position is set to block
-.I count
-in the partition given by the argument after count. The default
-partition is zero.
+(SCSI tapes) Switch to the partition given by the first argument
+and seek to the block given by the second argument. Both arguments
+are optional and default to zero (block 0 of partition 0).
 .IP mkpartition
 (SCSI tapes) Format the tape with one (count is zero) or two partitions
 (count gives the size of the second partition in megabytes). If the count is
