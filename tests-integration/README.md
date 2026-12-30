@@ -18,11 +18,12 @@ Unlike `make check` (which runs fast, unprivileged CLI/parser tests in
 - `workflow.sh`: verbose administrator workflow printing actual `stinit`,
   `mt`, and `tar` commands and their outputs.
 - `mt-mhvtl.test`: `shelltest` assertion suite covering LTO-8/LTO-10
-  status, sysfs options, `stinit` (multiple modes and invocation forms),
-  driver parameters, medium `lock`/`unlock`, exact positioning in both
-  variable and fixed block modes, partitioning (`mkpartition`,
-  `setpartition`, `partseek`), `weof`/`weofi`, `erase`, `eject`/`DR_OPEN`,
-  and write-protection (`WR_PROT`/`EROFS`).
+  status, sysfs options (`stshowoptions`, `stinfo`, `ststats`), `stinit`
+  (multiple modes and invocation forms), driver parameters, medium
+  `lock`/`unlock`, exact positioning in both variable and fixed block
+  modes, partitioning (`mkpartition`, `setpartition`, `partseek`), SCSI
+  device reset (`position_lost_in_reset`), `weof`/`weofi`, `erase`,
+  `eject`/`DR_OPEN`, and write-protection (`WR_PROT`/`EROFS`).
 - `run-mhvtl.sh`: orchestrator invoked by `make integration-check`.
 - `mhvtl-tape.sh`: helper for loading and unloading virtual cartridges.
 

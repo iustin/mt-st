@@ -1,7 +1,7 @@
 # Integration tests for mt and stinit against live mhvtl LTO-8 and LTO-10 drives.
 # Invoked via tests-integration/run-mhvtl.sh with TAPE8_NOREW, TAPE8_REW,
-# TAPE8_MODE2, TAPE8_BASE, TAPE8_NUM, TAPE10_NOREW, CHANGER, SLOT_L8,
-# SLOT_WP, SLOT_LA, SLOT_PA, and WORKDIR defined.
+# TAPE8_MODE2, TAPE8_MODE3, TAPE8_BASE, TAPE8_NUM, TAPE8_SG, TAPE10_NOREW,
+# CHANGER, SLOT_L8, SLOT_WP, SLOT_LA, SLOT_PA, and WORKDIR defined.
 
 # ---------- LTO-8 drive (writable cartridge at BOT) ----------
 
@@ -23,6 +23,13 @@
 >>>= 0
 
 # Replace, set, and clear boolean options (by name and by numeric bitmask)
+./mt -f TAPE8_NOREW stoptions 0
+>>>= 0
+
+./mt -f TAPE8_NOREW stinfo
+>>> /  Options: \(none\)/
+>>>= 0
+
 ./mt -f TAPE8_NOREW stoptions buffer-writes can-bsr
 >>>= 0
 
@@ -94,6 +101,81 @@
 ./mt -f TAPE8_MODE2 stshowoptions
 >>> !/async-writes/
 >>>= 0
+
+# Verify stinfo reports per-mode sysfs state across defined and undefined modes
+./mt -f TAPE8_NOREW stinfo
+>>> /^Tape st[0-9]+ \(mode 0, defined\):/
+>>>= 0
+
+./mt -f TAPE8_NOREW stinfo
+>>> /  Default block size: 0 bytes \(variable\)/
+>>>= 0
+
+./mt -f TAPE8_NOREW stinfo
+>>> /  Default density: not set/
+>>>= 0
+
+./mt -f TAPE8_NOREW stinfo
+>>> /  Default compression: enabled/
+>>>= 0
+
+./mt -f TAPE8_NOREW stinfo
+>>> /  Position lost in reset: no/
+>>>= 0
+
+./mt -f TAPE8_MODE2 stinfo
+>>> /^Tape st[0-9]+l \(mode 1, defined\):/
+>>>= 0
+
+./mt -f TAPE8_MODE2 stinfo
+>>> /  Default block size: 512 bytes/
+>>>= 0
+
+./mt -f TAPE8_MODE2 stinfo
+>>> /  Default density: 0x00 \(default\)/
+>>>= 0
+
+./mt -f TAPE8_MODE2 stinfo
+>>> /  Default compression: disabled/
+>>>= 0
+
+./mt -f TAPE8_MODE3 stinfo
+>>> /^Tape st[0-9]+m \(mode 2, undefined\):/
+>>>= 0
+
+./mt -f TAPE8_MODE3 stinfo
+>>> /  Default block size: not set/
+>>>= 0
+
+./mt -f TAPE8_MODE3 stinfo
+>>> /  Default compression: not set/
+>>>= 0
+
+# Non-tape character device with minor 0 must be rejected even when st0 exists
+./mt -f /dev/tty stshowoptions
+>>>2 /mt: not a SCSI tape device\./
+>>>= 1
+
+./mt -f /dev/tty stinfo
+>>>2 /mt: not a SCSI tape device\./
+>>>= 1
+
+./mt -f /dev/tty ststats
+>>>2 /mt: not a SCSI tape device\./
+>>>= 1
+
+# Stale SCSI tape device node (major 9, minor 15) with no sysfs backing
+./mt -f WORKDIR/st15 stshowoptions
+>>>2 /Can't read the sysfs file '\/sys\/class\/scsi_tape\/st15\/options'\./
+>>>= 2
+
+./mt -f WORKDIR/st15 stinfo
+>>>2 /Can't read the sysfs file '\/sys\/class\/scsi_tape\/st15\/defined'\./
+>>>= 2
+
+./mt -f WORKDIR/st15 ststats
+>>>2 /Can't read the sysfs file '\/sys\/class\/scsi_tape\/st15\/stats\/read_cnt'\./
+>>>= 2
 
 # ---------- Driver parameters, compression, and medium lock/load ----------
 
@@ -242,10 +324,18 @@ dd if=/dev/zero bs=4096 count=4 of=TAPE8_NOREW status=none
 >>> /^At block 5\.$/
 >>>= 0
 
-# stshowoptions on the rewinding device must use stat(), not open(), so
-# it must NOT rewind the tape back to file 0
+# stshowoptions, stinfo, and ststats on the rewinding device must use stat(),
+# not open(), so they must NOT rewind the tape back to file 0
 ./mt -f TAPE8_REW stshowoptions
 >>> /^The options set:/
+>>>= 0
+
+./mt -f TAPE8_REW stinfo
+>>> /^Tape st[0-9]+ \(mode 0, defined\):/
+>>>= 0
+
+./mt -f TAPE8_REW ststats
+>>> /^I\/O statistics \(st[0-9]+\):/
 >>>= 0
 
 ./mt -f TAPE8_NOREW status
@@ -515,6 +605,70 @@ tar -tf TAPE8_NOREW
 >>>2 /Invalid argument/
 >>>= 2
 
+# ---------- Per-drive I/O statistics (ststats) ----------
+
+./mt -f TAPE8_NOREW ststats
+>>> /^I\/O statistics \(st[0-9]+\):/
+>>>= 0
+
+./mt -f TAPE8_NOREW ststats
+>>> /  Reads: +[1-9][0-9]* ops?, [0-9]+\.[0-9]{2} [KMGTPE]iB \([1-9][0-9]* bytes\), [0-9]+\.[0-9]{3} s, [0-9]+(\.[0-9]{2})? [A-Za-z]+\/s/
+>>>= 0
+
+./mt -f TAPE8_NOREW ststats
+>>> /  Writes: +[1-9][0-9]* ops?, [0-9]+\.[0-9]{2} [KMGTPE]iB \([1-9][0-9]* bytes\), [0-9]+\.[0-9]{3} s, [0-9]+(\.[0-9]{2})? [A-Za-z]+\/s/
+>>>= 0
+
+./mt -f TAPE8_NOREW ststats
+>>> /  Other: +[1-9][0-9]* ops?, [0-9]+\.[0-9]{3} s \(total I\/O wait: [0-9]+\.[0-9]{3} s\)/
+>>>= 0
+
+./mt -f TAPE8_NOREW ststats
+>>> /  Residuals: +[0-9]+, in-flight: 0/
+>>>= 0
+
+# ---------- Device reset (position_lost_in_reset) ----------
+# Trigger a real SCSI LUN reset via tcm_loop/LIO so Linux st receives
+# UNIT ATTENTION 06/29/03 and sets pos_unknown (position_lost_in_reset=1).
+
+sg_reset -d TAPE8_SG
+>>>= 0
+
+# Opening the device consumes the reset UA and flags position lost
+./mt -f TAPE8_NOREW status
+>>> /Warning: tape position was lost after a device reset/
+>>>= 0
+
+./mt -f TAPE8_NOREW stinfo
+>>> /  Position lost in reset: YES \(reposition e\.g\. with rewind to clear\)/
+>>>= 0
+
+# Both ET_ONLINE commands (tell) and non-ET_ONLINE commands (setblk) fail
+# with EIO and report the reset diagnostic on stderr
+./mt -f TAPE8_NOREW tell
+>>>2 /mt: The tape position was lost after a device reset/
+>>>= 2
+
+./mt -f TAPE8_NOREW setblk 0
+>>>2 /mt: The tape position was lost after a device reset/
+>>>= 2
+
+# Rewind clears pos_unknown and restores normal operation
+./mt -f TAPE8_NOREW rewind
+>>>= 0
+
+./mt -f TAPE8_NOREW stinfo
+>>> /  Position lost in reset: no/
+>>>= 0
+
+./mt -f TAPE8_NOREW status
+>>> !/tape position was lost/
+>>>= 0
+
+./mt -f TAPE8_NOREW tell
+>>> /^At block 0\.$/
+>>>= 0
+
 # ---------- Short erase and unload (DR_OPEN) ----------
 
 ./mt -f TAPE8_NOREW rewind
@@ -572,6 +726,15 @@ tests-integration/mhvtl-tape.sh load CHANGER SLOT_LA 1 TAPE10_NOREW
 
 ./mt -f TAPE10_NOREW status
 >>> /Density code 0x62 \(LTO-10\)\./
+>>>= 0
+
+# Idle drive (0 reads/writes) exercises the zero-byte ststats formatting path
+./mt -f TAPE10_NOREW ststats
+>>> /  Reads: +0 ops, 0 bytes, 0\.000 s$/
+>>>= 0
+
+./mt -f TAPE10_NOREW ststats
+>>> /  Writes: +0 ops, 0 bytes, 0\.000 s$/
 >>>= 0
 
 tests-integration/mhvtl-tape.sh unload CHANGER SLOT_LA 1 TAPE10_NOREW
