@@ -24,6 +24,7 @@
 #include <sys/sysmacros.h>
 #include <unistd.h>
 
+#include "st_defs.h"
 #include "version.h"
 
 #ifndef FALSE
@@ -50,18 +51,6 @@ typedef struct _modepar_tr {
     int sysv;
     int defs_for_writes;
 } modepar_tr;
-
-/* From linux/drivers/scsi/st.[ch] */
-#define ST_NBR_MODE_BITS 2
-#define ST_NBR_MODES (1 << ST_NBR_MODE_BITS)
-#define ST_MODE_SHIFT (7 - ST_NBR_MODE_BITS)
-#define ST_MODE_MASK ((ST_NBR_MODES - 1) << ST_MODE_SHIFT)
-#define ST_MAX_TAPES (1 << (20 - (ST_NBR_MODE_BITS + 1)))
-#define TAPE_NR(minor)                                                   \
-    ((int)((((unsigned int)(minor) & ~255U) >> (ST_NBR_MODE_BITS + 1)) | \
-           ((unsigned int)(minor) & ((1U << ST_MODE_SHIFT) - 1))))
-#define TAPE_MODE(minor) \
-    ((int)(((unsigned int)(minor) & ST_MODE_MASK) >> ST_MODE_SHIFT))
 
 #define NBR_MODES ST_NBR_MODES
 
