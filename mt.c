@@ -661,6 +661,16 @@ static int do_asf(int mtfd, cmdef_tr *cmd __attribute__((unused)), int argc, cha
 
 /*** Decipher the status ***/
 
+static const char *density_name(int dens)
+{
+    unsigned int i;
+
+    for (i = 0; i < NBR_DENSITIES; i++)
+        if (density_tbl[i].code == dens)
+            return density_tbl[i].name;
+    return "no translation";
+}
+
 static int do_status(int mtfd,
                      cmdef_tr *cmd __attribute__((unused)),
                      int argc __attribute__((unused)),
@@ -668,8 +678,7 @@ static int do_status(int mtfd,
 {
     struct mtget status;
     int dens;
-    unsigned int i;
-    char *type, *density;
+    const char *type;
 
     if (ioctl(mtfd, MTIOCGET, (char *)&status) < 0) {
         perror(tape_name);
@@ -705,15 +714,9 @@ static int do_status(int mtfd,
         if (status.mt_type == MT_ISSCSI1 || status.mt_type == MT_ISSCSI2 ||
             status.mt_type == MT_ISONSTREAM_SC) {
             dens = (status.mt_dsreg & MT_ST_DENSITY_MASK) >> MT_ST_DENSITY_SHIFT;
-            density = "no translation";
-            for (i = 0; i < NBR_DENSITIES; i++)
-                if (density_tbl[i].code == dens) {
-                    density = density_tbl[i].name;
-                    break;
-                }
             printf("Tape block size %ld bytes. Density code 0x%x (%s).\n",
                    ((status.mt_dsreg & MT_ST_BLKSIZE_MASK) >> MT_ST_BLKSIZE_SHIFT),
-                   dens, density);
+                   dens, density_name(dens));
 
             printf("Soft error count since last status=%ld\n",
                    (status.mt_erreg & MT_ST_SOFTERR_MASK) >> MT_ST_SOFTERR_SHIFT);
@@ -757,12 +760,84 @@ static int do_status(int mtfd,
 #define ST_NBR_MODES (1 << ST_NBR_MODE_BITS)
 #define ST_MODE_SHIFT (7 - ST_NBR_MODE_BITS)
 #define ST_MODE_MASK ((ST_NBR_MODES - 1) << ST_MODE_SHIFT)
-#define TAPE_NR(minor)                              \
-    ((((minor) & ~255) >> (ST_NBR_MODE_BITS + 1)) | \
-     ((minor) & ((1 << ST_MODE_SHIFT) - 1)))
-#define TAPE_MODE(minor) (((minor) & ST_MODE_MASK) >> ST_MODE_SHIFT)
+#define TAPE_NR(minor)                                                   \
+    ((int)((((unsigned int)(minor) & ~255U) >> (ST_NBR_MODE_BITS + 1)) | \
+           ((unsigned int)(minor) & ((1U << ST_MODE_SHIFT) - 1))))
+#define TAPE_MODE(minor) \
+    ((int)(((unsigned int)(minor) & ST_MODE_MASK) >> ST_MODE_SHIFT))
 static const char *st_formats[] = { "",  "r", "k", "s", "l", "t", "o", "u",
                                     "m", "v", "p", "x", "a", "y", "q", "z" };
+
+static const char *st_mode_suffix(int tapemode)
+{
+    return st_formats[tapemode << (4 - ST_NBR_MODE_BITS)];
+}
+
+static int stat_tape_device(int *tapeno, int *tapemode)
+{
+    struct stat stbuf;
+    unsigned int tapeminor;
+
+    if (stat(tape_name, &stbuf) < 0) {
+        perror(tape_name);
+        return -1;
+    }
+
+    if (!S_ISCHR(stbuf.st_mode)) {
+        fprintf(stderr, "mt: not a character device.\n");
+        return -1;
+    }
+
+    tapeminor = minor(stbuf.st_rdev);
+    *tapeno = TAPE_NR(tapeminor);
+    *tapemode = TAPE_MODE(tapeminor);
+    return 0;
+}
+
+static int read_sysfs_str(const char *fname, char *buf, size_t bufsz, int quiet)
+{
+    int fd;
+    ssize_t n;
+
+    if ((fd = open(fname, O_RDONLY)) < 0 || (n = read(fd, buf, bufsz - 1)) <= 0) {
+        if (!quiet)
+            fprintf(stderr, "Can't read the sysfs file '%s'.\n", fname);
+        if (fd >= 0)
+            close(fd);
+        return -1;
+    }
+    close(fd);
+    buf[n] = '\0';
+    return 0;
+}
+
+static int read_sysfs_ull(const char *fname, unsigned long long *result, int quiet)
+{
+    char buf[32], *p, *endp;
+    unsigned long long val;
+
+    if (read_sysfs_str(fname, buf, sizeof(buf), quiet) < 0)
+        return -1;
+
+    p = buf;
+    while (isspace((unsigned char)*p))
+        p++;
+    if (*p == '-') {
+        if (!quiet)
+            fprintf(stderr, "Can't parse the sysfs file '%s'.\n", fname);
+        return -1;
+    }
+
+    errno = 0;
+    val = strtoull(p, &endp, 0);
+    if (errno == ERANGE || endp == p || (*endp != '\0' && !isspace((unsigned char)*endp))) {
+        if (!quiet)
+            fprintf(stderr, "Can't parse the sysfs file '%s'.\n", fname);
+        return -1;
+    }
+    *result = val;
+    return 0;
+}
 
 /* Show the options if visible in sysfs */
 static int do_show_options(int mtfd __attribute__((unused)),
@@ -770,45 +845,17 @@ static int do_show_options(int mtfd __attribute__((unused)),
                            int argc __attribute__((unused)),
                            char **argv __attribute__((unused)))
 {
-    int i, fd, tapeminor, tapeno, tapemode;
-    unsigned long options;
-    ssize_t n;
-    struct stat stbuf;
-    char fname[100], buf[20], *endp;
+    int i, tapeno, tapemode;
+    unsigned long long options;
+    char fname[128];
 
-    if (stat(tape_name, &stbuf) < 0) {
-        perror(tape_name);
+    if (stat_tape_device(&tapeno, &tapemode) < 0)
         return 1;
-    }
 
-    if (!S_ISCHR(stbuf.st_mode)) {
-        fprintf(stderr, "mt: not a character device.\n");
-        return 1;
-    }
-
-    tapeminor = minor(stbuf.st_rdev);
-    tapeno = TAPE_NR(tapeminor);
-    tapemode = TAPE_MODE(tapeminor);
-    tapemode <<= 4 - ST_NBR_MODE_BITS; /* from st.c */
-    snprintf(fname, sizeof(fname), "/sys/class/scsi_tape/st%d%s/options", tapeno, st_formats[tapemode]);
-    /* printf("Trying file '%s' (st_rdev 0x%lx).\n", fname, stbuf.st_rdev); */
-
-    if ((fd = open(fname, O_RDONLY)) < 0 || (n = read(fd, buf, sizeof(buf) - 1)) <= 0) {
-        fprintf(stderr, "Can't read the sysfs file '%s'.\n", fname);
-        if (fd >= 0)
-            close(fd);
+    snprintf(fname, sizeof(fname), "/sys/class/scsi_tape/st%d%s/options",
+             tapeno, st_mode_suffix(tapemode));
+    if (read_sysfs_ull(fname, &options, 0) < 0)
         return 2;
-    }
-    close(fd);
-    buf[n] = '\0';
-
-    errno = 0;
-    options = strtoul(buf, &endp, 0);
-    if (errno == ERANGE || endp == buf ||
-        (*endp != '\0' && !isspace((unsigned char)*endp))) {
-        fprintf(stderr, "Can't parse the sysfs file '%s'.\n", fname);
-        return 2;
-    }
 
     printf("The options set:");
     for (i = 0; boolean_tbl[i].name != NULL; i++)
