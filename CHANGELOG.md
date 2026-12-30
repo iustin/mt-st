@@ -58,8 +58,10 @@ abbreviated `weof` as `we` or `weo` should be updated to use `weof`
   `compression=`, update the `debug` option descriptions, and update
   stale kernel version and `drivers/scsi/README.st` references in
   `stinit(8)` and `README.md` (Iustin Pop).
-- stinit: remove obsolete devfs (`/dev/tapes`) device discovery support
-  (devfs was removed from the Linux kernel in 2.6.18) (Iustin Pop).
+- stinit: remove obsolete Linux 2.x compatibility code — devfs
+  (`/dev/tapes`) device discovery (removed in Linux 2.6.18) and the
+  legacy `SCSI_IOCTL_SEND_COMMAND` INQUIRY fallback for Linux 2.4
+  kernels (`SG_IO` has been supported since Linux 2.6) (Iustin Pop).
 - Tests/CI: add an `mhvtl`-based end-to-end integration test suite
   (`make integration-check`) and GitHub Actions job (with coverage and
   ASan/UBSan) exercising `mt` and `stinit` against real Linux `st`

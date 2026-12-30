@@ -676,20 +676,15 @@ static int sg_io_errcheck(struct sg_io_hdr *hdp)
 #define SENSE_BUFF_LEN 32
 #define DEF_TIMEOUT 60000
 
-#ifndef SCSI_IOCTL_SEND_COMMAND
-#define SCSI_IOCTL_SEND_COMMAND 1
-#endif
-#define IOCTL_HEADER_LENGTH 8
-
 /* Get the identification of the tape tname with an INQUIRY command;
    returns TAPE_OK, TAPE_FAILED, or TAPE_NOT_FOUND if the kernel has no
    such device. */
 static int do_inquiry(char *tname, char *company, char *product, char *rev, int print_non_found)
 {
     int fn;
-    int result, *ip, i;
+    int result, i;
 #define BUFLEN 256
-    unsigned char buffer[BUFLEN], *cmd, *inqptr;
+    unsigned char buffer[BUFLEN];
     struct sg_io_hdr io_hdr;
     unsigned char inqCmdBlk[INQUIRY_CMDLEN] = { INQUIRY, 0, 0, 0, 200, 0 };
     unsigned char sense_b[SENSE_BUFF_LEN];
@@ -709,7 +704,6 @@ static int do_inquiry(char *tname, char *company, char *product, char *rev, int 
         return TAPE_FAILED;
     }
 
-    /* Try SG_IO first, if it is not supported, use SCSI_IOCTL_SEND_COMMAND */
     memset(&io_hdr, 0, sizeof(struct sg_io_hdr));
     io_hdr.interface_id = 'S';
     io_hdr.cmd_len = sizeof(inqCmdBlk);
@@ -720,48 +714,14 @@ static int do_inquiry(char *tname, char *company, char *product, char *rev, int 
     io_hdr.cmdp = inqCmdBlk;
     io_hdr.sbp = sense_b;
     io_hdr.timeout = DEF_TIMEOUT;
-    inqptr = buffer;
     /* Clear the buffer, so that the identification is empty rather than
        random if the drive returns less data than expected */
     memset(buffer, 0, BUFLEN);
 
     /* Two kinds of failures are handled below: the ioctl itself can fail
        (it returns -1 and sets errno), or the device can complete the
-       command with an error status (which doesn't set errno). Only an
-       unsupported SG_IO ioctl makes us try SCSI_IOCTL_SEND_COMMAND. */
+       command with an error status (which doesn't set errno). */
     result = ioctl(fn, SG_IO, &io_hdr);
-    if (result < 0 && (errno == ENOTTY || errno == EINVAL)) {
-        memset(buffer, 0, BUFLEN);
-        ip = (int *)&(buffer[0]);
-        *ip = 0;
-        *(ip + 1) = BUFLEN - 13;
-
-        cmd = &(buffer[8]);
-        cmd[0] = INQUIRY;
-        cmd[4] = 200;
-
-        result = ioctl(fn, SCSI_IOCTL_SEND_COMMAND, buffer);
-        inqptr = buffer + IOCTL_HEADER_LENGTH;
-        /* A positive result is the SCSI status of the failed command, and
-           the sense data (if any) replaces the command at inqptr. */
-        if (result > 0) {
-            close(fn);
-            fprintf(stderr, "The SCSI INQUIRY for device '%s' failed: SCSI status 0x%02x",
-                    tname, result);
-            print_sense(inqptr, BUFLEN - IOCTL_HEADER_LENGTH);
-            fprintf(stderr, ".\n");
-            return TAPE_FAILED;
-        }
-    } else if (result == 0 && sg_io_errcheck(&io_hdr)) {
-        close(fn);
-        fprintf(stderr,
-                "The SCSI INQUIRY for device '%s' failed: SCSI status 0x%02x, "
-                "host status 0x%02x, driver status 0x%02x",
-                tname, io_hdr.status, io_hdr.host_status, io_hdr.driver_status);
-        print_sense(sense_b, io_hdr.sb_len_wr);
-        fprintf(stderr, ".\n");
-        return TAPE_FAILED;
-    }
     if (result < 0) {
         int err = errno;
 
@@ -772,16 +732,26 @@ static int do_inquiry(char *tname, char *company, char *product, char *rev, int 
         perror((char *)buffer);
         return TAPE_FAILED;
     }
+    if (sg_io_errcheck(&io_hdr)) {
+        close(fn);
+        fprintf(stderr,
+                "The SCSI INQUIRY for device '%s' failed: SCSI status 0x%02x, "
+                "host status 0x%02x, driver status 0x%02x",
+                tname, io_hdr.status, io_hdr.host_status, io_hdr.driver_status);
+        print_sense(sense_b, io_hdr.sb_len_wr);
+        fprintf(stderr, ".\n");
+        return TAPE_FAILED;
+    }
 
-    memcpy(company, inqptr + 8, 8);
+    memcpy(company, buffer + 8, 8);
     for (i = 8; i > 0 && company[i - 1] == ' '; i--)
         ;
     company[i] = '\0';
-    memcpy(product, inqptr + 16, 16);
+    memcpy(product, buffer + 16, 16);
     for (i = 16; i > 0 && product[i - 1] == ' '; i--)
         ;
     product[i] = '\0';
-    memcpy(rev, inqptr + 32, 4);
+    memcpy(rev, buffer + 32, 4);
     for (i = 4; i > 0 && rev[i - 1] == ' '; i--)
         ;
     rev[i] = '\0';
