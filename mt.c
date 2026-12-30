@@ -72,6 +72,7 @@ static int do_status(int, cmdef_tr *, int, char **);
 static int print_densities(int, cmdef_tr *, int, char **);
 static int do_asf(int, cmdef_tr *, int, char **);
 static int do_show_options(int, cmdef_tr *, int, char **);
+static int check_pos_lost_in_reset(int);
 static void test_error(int, cmdef_tr *);
 
 /* Formatting note: the tables below were formatted using Emacs's
@@ -373,7 +374,7 @@ int main(int argc, char **argv)
         if (i) {
             if (errno == ENOSYS)
                 fprintf(stderr, "mt: Command not supported by this kernel.\n");
-            else if (comp->error_tests != 0)
+            else if (i == 2 && mtfd >= 0 && comp->cmd_function != do_status)
                 test_error(mtfd, comp);
         }
     } else {
@@ -752,6 +753,12 @@ static int do_status(int mtfd,
     if (GMT_CLN(status.mt_gstat))
         printf(" CLN");
     printf("\n");
+
+    if ((status.mt_type == MT_ISSCSI1 || status.mt_type == MT_ISSCSI2) &&
+        check_pos_lost_in_reset(mtfd))
+        printf("Warning: tape position was lost after a device reset "
+               "(reposition e.g. with rewind).\n");
+
     return 0;
 }
 
@@ -817,6 +824,26 @@ static int read_sysfs_str(const char *fname, char *buf, size_t bufsz, int quiet)
     return 0;
 }
 
+static int read_sysfs_long(const char *fname, long *result, int quiet)
+{
+    char buf[32], *endp;
+    long val;
+
+    if (read_sysfs_str(fname, buf, sizeof(buf), quiet) < 0)
+        return -1;
+
+    errno = 0;
+    val = strtol(buf, &endp, 0);
+    if (errno == ERANGE || endp == buf ||
+        (*endp != '\0' && !isspace((unsigned char)*endp))) {
+        if (!quiet)
+            fprintf(stderr, "Can't parse the sysfs file '%s'.\n", fname);
+        return -1;
+    }
+    *result = val;
+    return 0;
+}
+
 static int read_sysfs_ull(const char *fname, unsigned long long *result, int quiet)
 {
     char buf[32], *p, *endp;
@@ -843,6 +870,27 @@ static int read_sysfs_ull(const char *fname, unsigned long long *result, int qui
     }
     *result = val;
     return 0;
+}
+
+static int check_pos_lost_in_reset(int mtfd)
+{
+    struct stat stbuf;
+    unsigned int tapeminor;
+    int tapeno, tapemode;
+    char fname[128];
+    long val;
+
+    if (fstat(mtfd, &stbuf) < 0 || !S_ISCHR(stbuf.st_mode) || major(stbuf.st_rdev) != SCSI_TAPE_MAJOR)
+        return 0;
+
+    tapeminor = minor(stbuf.st_rdev);
+    tapeno = TAPE_NR(tapeminor);
+    tapemode = TAPE_MODE(tapeminor);
+    snprintf(fname, sizeof(fname), "/sys/class/scsi_tape/st%d%s/position_lost_in_reset",
+             tapeno, st_mode_suffix(tapemode));
+    if (read_sysfs_long(fname, &val, 1) < 0)
+        return 0;
+    return val != 0;
 }
 
 /* Show the options if visible in sysfs */
@@ -912,4 +960,7 @@ static void test_error(int mtfd, cmdef_tr *cmd)
                 "mt: The device is offline (not powered on, no tape ?).\n");
     if ((cmd->error_tests & ET_WPROT) && GMT_WR_PROT(status.mt_gstat))
         fprintf(stderr, "mt: The tape is write-protected.\n");
+    if (check_pos_lost_in_reset(mtfd))
+        fprintf(stderr, "mt: The tape position was lost after a device reset "
+                        "(reposition e.g. with rewind).\n");
 }

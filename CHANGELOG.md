@@ -64,6 +64,12 @@ abbreviated `weof` as `we` or `weo` should be updated to use `weof`
   (`make integration-check`) and GitHub Actions job (with coverage and
   ASan/UBSan) exercising `mt` and `stinit` against real Linux `st`
   virtual LTO-8 and LTO-10 drives via TCMU (Iustin Pop).
+- mt: check the Linux `st` `position_lost_in_reset` sysfs attribute
+  (kernels >= 6.15) in `status` and after failed tape commands, warning
+  when the driver has blocked I/O following a device or bus reset; also
+  restrict post-failure device hints (`offline`, `write-protected`,
+  reset) to failed tape operations rather than argument-parsing errors
+  (Iustin Pop).
 
 ## Changes in version 1.10 (Fri, 18 Dec 2026)
 
