@@ -722,6 +722,16 @@ static int do_inquiry(char *tname, char *company, char *product, char *rev, int 
        (it returns -1 and sets errno), or the device can complete the
        command with an error status (which doesn't set errno). */
     result = ioctl(fn, SG_IO, &io_hdr);
+    if (result == 0 && sg_io_errcheck(&io_hdr)) {
+        close(fn);
+        fprintf(stderr,
+                "The SCSI INQUIRY for device '%s' failed: SCSI status 0x%02x, "
+                "host status 0x%02x, driver status 0x%02x",
+                tname, io_hdr.status, io_hdr.host_status, io_hdr.driver_status);
+        print_sense(sense_b, io_hdr.sb_len_wr);
+        fprintf(stderr, ".\n");
+        return TAPE_FAILED;
+    }
     if (result < 0) {
         int err = errno;
 
@@ -730,16 +740,6 @@ static int do_inquiry(char *tname, char *company, char *product, char *rev, int 
                  "The SCSI INQUIRY for device '%s' failed (power off?)", tname);
         errno = err;
         perror((char *)buffer);
-        return TAPE_FAILED;
-    }
-    if (sg_io_errcheck(&io_hdr)) {
-        close(fn);
-        fprintf(stderr,
-                "The SCSI INQUIRY for device '%s' failed: SCSI status 0x%02x, "
-                "host status 0x%02x, driver status 0x%02x",
-                tname, io_hdr.status, io_hdr.host_status, io_hdr.driver_status);
-        print_sense(sense_b, io_hdr.sb_len_wr);
-        fprintf(stderr, ".\n");
         return TAPE_FAILED;
     }
 
