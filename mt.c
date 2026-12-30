@@ -785,13 +785,13 @@ static const char *st_mode_suffix(int tapemode)
     return st_formats[tapemode << (4 - ST_NBR_MODE_BITS)];
 }
 
-static int stat_tape_device(int *tapeno, int *tapemode)
+static int stat_tape_device(const char *path, int *tapeno, int *tapemode)
 {
     struct stat stbuf;
     unsigned int tapeminor;
 
-    if (stat(tape_name, &stbuf) < 0) {
-        perror(tape_name);
+    if (stat(path, &stbuf) < 0) {
+        perror(path);
         return -1;
     }
 
@@ -907,7 +907,7 @@ static int do_show_options(int mtfd __attribute__((unused)),
     unsigned long long options;
     char fname[128];
 
-    if (stat_tape_device(&tapeno, &tapemode) < 0)
+    if (stat_tape_device(tape_name, &tapeno, &tapemode) < 0)
         return 1;
 
     snprintf(fname, sizeof(fname), "/sys/class/scsi_tape/st%d%s/options",
@@ -936,7 +936,7 @@ static int do_stinfo(int mtfd __attribute__((unused)),
     unsigned long long options;
     char fname[128];
 
-    if (stat_tape_device(&tapeno, &tapemode) < 0)
+    if (stat_tape_device(tape_name, &tapeno, &tapemode) < 0)
         return 1;
 
     suffix = st_mode_suffix(tapemode);
@@ -1076,7 +1076,7 @@ static int do_ststats(int mtfd __attribute__((unused)),
     size_t i;
     char fname[128];
 
-    if (stat_tape_device(&tapeno, &tapemode) < 0)
+    if (stat_tape_device(tape_name, &tapeno, &tapemode) < 0)
         return 1;
 
     for (i = 0; i < sizeof(fields) / sizeof(fields[0]); i++) {
