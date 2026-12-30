@@ -22,7 +22,6 @@
 #include <sys/stat.h>
 #include <sys/sysmacros.h>
 #include <sys/types.h>
-#include <sys/utsname.h>
 #include <unistd.h>
 
 #include "st_defs.h"
@@ -279,9 +278,7 @@ static struct booleans {
     { "scsi2logical",   MT_ST_SCSI2LOGICAL,   "logical block addresses used with SCSI-2"     },
     { "no-wait",        MT_ST_NOWAIT,         "immediate mode for rewind, etc."              },
     { "weof-no-wait",   MT_ST_NOWAIT_EOF,     "immediate mode for writing filemarks"         },
-#ifdef MT_ST_SYSV
     { "sysv",           MT_ST_SYSV,           "enable the System V semantics"                },
-#endif
     { "sili",           MT_ST_SILI,           "enable SILI for variable block mode"          },
     { NULL,             0,                    NULL                                           }
     /* clang-format on */
@@ -511,10 +508,8 @@ static int do_drvbuffer(int mtfd, cmdef_tr *cmd, int argc, char **argv)
     mt_com.mt_op = MTSETDRVBUFFER;
     if ((cmd->cmd_count_bits & MT_ST_OPTIONS) == MT_ST_DEF_OPTIONS)
         mask = 0xfffff;
-#ifdef MT_ST_TIMEOUTS
     else if ((cmd->cmd_count_bits & MT_ST_OPTIONS) == MT_ST_TIMEOUTS)
         mask = 0x7ffffff;
-#endif
     else
         mask = 0xfffffff;
     /* -1 is allowed, and after masking gives the "all ones" value used to
