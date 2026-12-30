@@ -13,6 +13,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <linux/major.h>
 #include <linux/mtio.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -785,6 +786,11 @@ static int stat_tape_device(int *tapeno, int *tapemode)
 
     if (!S_ISCHR(stbuf.st_mode)) {
         fprintf(stderr, "mt: not a character device.\n");
+        return -1;
+    }
+
+    if (major(stbuf.st_rdev) != SCSI_TAPE_MAJOR) {
+        fprintf(stderr, "mt: not a SCSI tape device.\n");
         return -1;
     }
 

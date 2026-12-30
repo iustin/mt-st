@@ -23,12 +23,13 @@ abbreviated `weof` as `we` or `weo` should be updated to use `weof`
   in `stshowoptions`, fixing a potential stack buffer over-read or
   uninitialized read on malformed or empty sysfs input (Iustin Pop).
 - mt: use `stat()` instead of opening the tape device in
-  `stshowoptions`, and check the device type with `S_ISCHR()`.
+  `stshowoptions`, and validate both `S_ISCHR()` and `SCSI_TAPE_MAJOR`.
   Previously, opening the device caused auto-rewind devices such as
   `/dev/st0` to rewind on close, switched the active driver mode when
   inspecting another mode (e.g. `/dev/nst0l`), failed with `EBUSY` while
-  the drive was in use, and misclassified block devices as character
-  devices (Iustin Pop).
+  the drive was in use, misclassified block devices as character
+  devices, and read whichever `st<N>` matched a non-tape character
+  device's minor number (Iustin Pop).
 
 ### Minor changes
 
