@@ -30,15 +30,11 @@ ioctls (some of the commands may not work with all drivers).
 
 The program `stinit` is meant for initializing of SCSI tape drive modes
 at system startup, when the tape driver module is loaded, or when new
-tape drivers are initialized using:
-
-    echo "scsi add-single-device x y z v" >/proc/scsi/scsi
-
-or (with 2.6 kernels):
+tape drives are added using:
 
     echo "y z v" > /sys/class/scsi_host/hostx/scan
 
-where `x`=host `y`=channel `z`=id `v`=lun (`-` is wild card for 2.6).
+where `x`=host, `y`=channel, `z`=id, `v`=lun (`-` is a wildcard).
 
 The parameters used in initialization of a tape drive are fetched from
 a text file. The parameter file is indexed by the inquiry data
