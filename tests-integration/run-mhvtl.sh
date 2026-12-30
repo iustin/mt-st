@@ -11,7 +11,7 @@ if [ "$(id -u)" -ne 0 ]; then
 	exit 1
 fi
 
-for bin in ./mt ./stinit shelltest mtx lsscsi tar; do
+for bin in ./mt ./stinit shelltest mtx lsscsi tar sg_reset; do
 	command -v "$bin" >/dev/null || { echo "error: missing $bin" >&2; exit 1; }
 done
 
@@ -20,10 +20,13 @@ CHANGER="${CHANGER:-$(lsscsi -g | awk '/mediumx .*L700/ {print $NF; exit}')}"
 
 DRIVE8_ST="${DRIVE8_ST:-$(lsscsi -g | awk '/tape .*ULT3580-TD8/ {print $(NF-1); exit}')}"
 [ -n "$DRIVE8_ST" ] || { echo "error: no ULT3580-TD8 tape drive found" >&2; exit 1; }
+DRIVE8_SG="${DRIVE8_SG:-$(lsscsi -g | awk '/tape .*ULT3580-TD8/ {print $NF; exit}')}"
+[ -n "$DRIVE8_SG" ] || { echo "error: no sg device for ULT3580-TD8 found" >&2; exit 1; }
 DRIVE8_NST="/dev/n$(basename "$DRIVE8_ST")"
 DRIVE8_BASE="$(basename "$DRIVE8_NST")"
 DRIVE8_NUM="${DRIVE8_ST#/dev/st}"
 DRIVE8_MODE2="${DRIVE8_NST}l"
+DRIVE8_MODE3="${DRIVE8_NST}m"
 
 DRIVE10_ST="${DRIVE10_ST:-$(lsscsi -g | awk '/tape .*ULT3580-TDA/ {print $(NF-1); exit}')}"
 [ -n "$DRIVE10_ST" ] || { echo "error: no ULT3580-TDA tape drive found" >&2; exit 1; }
@@ -33,6 +36,7 @@ WORKDIR="$(mktemp -d -t mt-st-integ.XXXXXX)"
 printf 'data for partition 0\n' > "$WORKDIR/part0.txt"
 printf 'first file in partition 1\n' > "$WORKDIR/part1a.txt"
 printf 'second file in partition 1\n' > "$WORKDIR/part1b.txt"
+mknod -m 644 "$WORKDIR/st15" c 9 15
 
 unload_dte_if_full() {
 	local dte="$1" nst="$2"
@@ -100,8 +104,10 @@ shelltest -a -o 30 \
 	"-DTAPE8_NOREW=$DRIVE8_NST" \
 	"-DTAPE8_REW=$DRIVE8_ST" \
 	"-DTAPE8_MODE2=$DRIVE8_MODE2" \
+	"-DTAPE8_MODE3=$DRIVE8_MODE3" \
 	"-DTAPE8_BASE=$DRIVE8_BASE" \
 	"-DTAPE8_NUM=$DRIVE8_NUM" \
+	"-DTAPE8_SG=$DRIVE8_SG" \
 	"-DTAPE10_NOREW=$DRIVE10_NST" \
 	"-DCHANGER=$CHANGER" \
 	"-DSLOT_L8=$SLOT_L8" \
