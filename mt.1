@@ -218,6 +218,13 @@ section
 Print status information about the tape unit. (If the density code is
 "no translation" in the status output, this does not affect working of the
 tape drive.)
+On Linux kernels >= 6.15 with sysfs mounted at /sys, also prints a warning
+if the
+.I st
+driver has blocked I/O because tape position was lost after a device or
+bus reset
+.RI ( position_lost_in_reset );
+failed tape commands report the same condition on standard error.
 .IP seek
 (SCSI tapes) Seek to the
 .I count
