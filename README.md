@@ -1,7 +1,7 @@
 # mt-st tools
 
-This directory contains two programs; `mt` and `stinit`, used for
-dealing with Linux-specific tape-drive handling.
+This directory contains two programs, `mt` and `stinit`, for
+Linux-specific magnetic tape drive handling.
 
 The project was authored and is copyright by Kai Mäkisara
 (<Kai.Makisara@kolumbus.fi>), and since version 1.2 is maintained by
@@ -20,17 +20,18 @@ please see the project homepage at <https://github.com/iustin/mt-st>.
 
 ## mt
 
-`mt` is basically a "standard" mt with additional commands to send the
-ioctls specific to the Linux SCSI tape driver (building requires Linux
-kernel headers >= 3.4). Although this mt program is tailored for SCSI
-tapes, it can also be used with other Linux tape drivers using the same
-ioctls (some of the commands may not work with all drivers).
+`mt` is a standard `mt` with additional commands for the Linux SCSI
+tape (`st`) driver, including Linux-specific ioctls and sysfs
+inspection (`stshowoptions`, `stinfo`, `ststats`). Although tailored
+for SCSI tapes, it can also be used with other Linux tape drivers
+supporting the same ioctls (some commands may not work with all
+drivers). See `mt.1` for the full list of commands and options.
 
 ## stinit
 
-The program `stinit` is meant for initializing of SCSI tape drive modes
-at system startup, when the tape driver module is loaded, or when new
-tape drives are added using:
+The program `stinit` is meant for initializing SCSI tape drive modes at
+system startup, when the tape driver module is loaded, or when new tape
+drives are added using:
 
     echo "y z v" > /sys/class/scsi_host/hostx/scan
 
@@ -46,39 +47,46 @@ used by most Unices either within the kernel or outside the kernel.
 The contents of the configuration file and the command line parameters
 are defined in the man page `stinit.8`. A sample configuration file
 `stinit.def.examples` is included in this distribution. It can be used
-as example when writing descriptions for the tape drives in a
+as an example when writing descriptions for the tape drives in a
 system. NOTE that the examples by no means specify what are the
 "correct" parameters for different types of devices.
 
-The program is configured for the default Linux `st` driver layout of 4
-modes (`ST_NBR_MODE_BITS` = 2) and up to 131,072 tape drives using
-Linux 2.6+ extended minor numbers. If the kernel is configured for a
-different number of tape modes (`ST_NBR_MODE_BITS` in
+Both `mt` and `stinit` are configured for the default Linux `st` driver
+layout of 4 modes (`ST_NBR_MODE_BITS` = 2) and up to 131,072 tape
+drives using Linux 2.6+ extended minor numbers. If the kernel is
+configured for a different number of tape modes (`ST_NBR_MODE_BITS` in
 `drivers/scsi/st.h`), adjust `ST_NBR_MODE_BITS` in `st_defs.h`
 accordingly.
 
 ## Contents
 
-The files:
+The files and directories:
 
-- `README.md`: This file.
-- `CHANGELOG.md`: Changes between versions.
-- `COPYING`: The GNU Public License
-- `Makefile`: Makefile for programs
-- `mt.c`: The mt source
-- `mt.1`: The man page for mt
-- `st_defs.h`: Shared Linux SCSI tape minor-number definitions
-- `stinit.c`: The stinit source
-- `stinit.8`: The man page for stinit
+- `README.md`: this file
+- `CHANGELOG.md`: changes between versions
+- `COPYING`: the GNU General Public License
+- `Makefile`: build, test, and install rules
+- `mt.c`: `mt` source
+- `mt.1`: `mt(1)` man page
+- `st_defs.h`: shared Linux SCSI tape minor-number definitions
+- `stinit.c`: `stinit` source
+- `stinit.8`: `stinit(8)` man page
 - `stinit.def.examples`: example configurations for different devices
-- `mt-st.bash_completion`: bash auto completion file
+- `mt-st.bash_completion`: bash completion file for `mt`
+- `tests/`: unit and CLI test suite (`shelltestrunner`)
+- `tests-integration/`: `mhvtl`-based end-to-end integration test suite
 
-## Installation
+## Building, testing, and installation
 
-Really simple:
+Building requires Linux kernel headers >= 3.4 (which provide
+`<linux/mtio.h>` and `<linux/major.h>`):
 
-- review the makefile
+- review `Makefile` (paths, `DEFTAPE`, build flags)
 - `make`
+- `make check` (optional; runs the unprivileged test suite, requires
+  `shelltestrunner`)
 - `make install`
 
-Building requires the Linux kernel headers, which provide `<linux/mtio.h>`.
+For running the sanitizer suite (`make san-check`, requires `clang`) or
+the root/kernel `mhvtl` integration tests (`make integration-check`),
+see `Makefile` and [tests-integration/README.md](tests-integration/README.md).
