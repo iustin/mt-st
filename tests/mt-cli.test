@@ -54,6 +54,19 @@
 >>>2 /mt: ambiguous command "weo"/
 >>>= 1
 
+# stinfo and ststats reject arguments and keep stshow unambiguous.
+./mt -f /dev/null stinfo 1
+>>>2 /mt: too many arguments for the command 'stinfo'\./
+>>>= 1
+
+./mt -f /dev/null ststats 1
+>>>2 /mt: too many arguments for the command 'ststats'\./
+>>>= 1
+
+./mt -f /dev/null stshow 1
+>>>2 /mt: too many arguments for the command 'stshowoptions'\./
+>>>= 1
+
 # Densities command - the only one not requiring a tape.
 ./mt -f /dev/null densities
 >>> /LTO-6/
