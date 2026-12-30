@@ -373,6 +373,27 @@ Allowed only for the superuser.
 kernel version >= 2.6.26 and sysfs must be mounted at /sys.
 This command reads sysfs without opening the tape device, so it works
 while the drive is in use and does not rewind auto-rewind devices.
+.IP stinfo
+(SCSI tapes) Print the driver configuration and state for the device mode
+from sysfs: whether the mode is defined, enabled boolean options, default
+block size, default density, default compression state, and (on Linux
+kernels >= 6.15) whether tape position was lost after a device or bus
+reset
+.RI ( position_lost_in_reset ).
+Requires kernel version >= 2.6.26 and sysfs mounted at /sys.
+Like
+.IR stshowoptions ,
+this command reads sysfs without opening the tape device.
+.IP ststats
+(SCSI tapes) Print per-drive I/O statistics from sysfs: read, write, and
+other operation counts, bytes transferred, I/O wait times, average
+read/write transfer rates (over read/write I/O wait time), residual
+count, and in-flight I/O count.
+The counters are shared across all modes of the drive.
+Requires kernel version >= 4.2 and sysfs mounted at /sys.
+Like
+.IR stshowoptions ,
+this command reads sysfs without opening the tape device.
 .IP stwrthreshold
 (SCSI tapes) Set the write threshold for the tape device to
 .I count

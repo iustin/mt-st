@@ -18,6 +18,31 @@
 >>>2 /mt: not a SCSI tape device\./
 >>>= 1
 
+# stinfo and ststats error paths (missing device, non-char, non-tape char)
+./mt -f /dev/no-such-tape stinfo
+>>>2 /no-such-tape: No such file or directory/
+>>>= 1
+
+./mt -f tests/data/not-a-char-device stinfo
+>>>2 /mt: not a character device/
+>>>= 1
+
+./mt -f /dev/null stinfo
+>>>2 /mt: not a SCSI tape device\./
+>>>= 1
+
+./mt -f /dev/no-such-tape ststats
+>>>2 /no-such-tape: No such file or directory/
+>>>= 1
+
+./mt -f tests/data/not-a-char-device ststats
+>>>2 /mt: not a character device/
+>>>= 1
+
+./mt -f /dev/null ststats
+>>>2 /mt: not a SCSI tape device\./
+>>>= 1
+
 # /dev/null is not a tape device, so status fails.
 ./mt -f /dev/null status
 >>>2 /Inappropriate ioctl for device/

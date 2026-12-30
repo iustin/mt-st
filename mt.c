@@ -72,6 +72,8 @@ static int do_status(int, cmdef_tr *, int, char **);
 static int print_densities(int, cmdef_tr *, int, char **);
 static int do_asf(int, cmdef_tr *, int, char **);
 static int do_show_options(int, cmdef_tr *, int, char **);
+static int do_stinfo(int, cmdef_tr *, int, char **);
+static int do_ststats(int, cmdef_tr *, int, char **);
 static int check_pos_lost_in_reset(int);
 static void test_error(int, cmdef_tr *);
 
@@ -129,6 +131,8 @@ static cmdef_tr cmds[] = {
     { "partseek",       0,              do_partseek,     0,                      FD_RDONLY, TWO_ARGS,  ET_ONLINE            },
     { "asf",            0,              do_asf,          MTREW,                  FD_RDONLY, ONE_ARG,   ET_ONLINE            },
     { "stshowoptions",  0,              do_show_options, 0,                      NO_FD,     NO_ARGS,   0                    },
+    { "stinfo",         0,              do_stinfo,       0,                      NO_FD,     NO_ARGS,   0                    },
+    { "ststats",        0,              do_ststats,      0,                      NO_FD,     NO_ARGS,   0                    },
     { NULL,             0,              0,               0,                      NO_FD,     NO_ARGS,   0                    },
     /* clang-format on */
 };
@@ -916,6 +920,181 @@ static int do_show_options(int mtfd __attribute__((unused)),
         if (options & boolean_tbl[i].bitmask)
             printf(" %s", boolean_tbl[i].name);
     printf("\n");
+
+    return 0;
+}
+
+/* Show mode configuration and state from sysfs */
+static int do_stinfo(int mtfd __attribute__((unused)),
+                     cmdef_tr *cmd __attribute__((unused)),
+                     int argc __attribute__((unused)),
+                     char **argv __attribute__((unused)))
+{
+    int i, any_opt, tapeno, tapemode, has_pos_lost;
+    const char *suffix;
+    long defined, def_blksize, def_density, def_compression, pos_lost;
+    unsigned long long options;
+    char fname[128];
+
+    if (stat_tape_device(&tapeno, &tapemode) < 0)
+        return 1;
+
+    suffix = st_mode_suffix(tapemode);
+
+    snprintf(fname, sizeof(fname), "/sys/class/scsi_tape/st%d%s/defined", tapeno, suffix);
+    if (read_sysfs_long(fname, &defined, 0) < 0)
+        return 2;
+
+    snprintf(fname, sizeof(fname), "/sys/class/scsi_tape/st%d%s/options", tapeno, suffix);
+    if (read_sysfs_ull(fname, &options, 0) < 0)
+        return 2;
+
+    snprintf(fname, sizeof(fname),
+             "/sys/class/scsi_tape/st%d%s/default_blksize", tapeno, suffix);
+    if (read_sysfs_long(fname, &def_blksize, 0) < 0)
+        return 2;
+
+    snprintf(fname, sizeof(fname),
+             "/sys/class/scsi_tape/st%d%s/default_density", tapeno, suffix);
+    if (read_sysfs_long(fname, &def_density, 0) < 0)
+        return 2;
+
+    snprintf(fname, sizeof(fname),
+             "/sys/class/scsi_tape/st%d%s/default_compression", tapeno, suffix);
+    if (read_sysfs_long(fname, &def_compression, 0) < 0)
+        return 2;
+
+    snprintf(fname, sizeof(fname),
+             "/sys/class/scsi_tape/st%d%s/position_lost_in_reset", tapeno, suffix);
+    has_pos_lost = (read_sysfs_long(fname, &pos_lost, 1) == 0);
+
+    printf("Tape st%d%s (mode %d, %s):\n", tapeno, suffix, tapemode,
+           defined ? "defined" : "undefined");
+    printf("  Options:");
+    for (i = 0, any_opt = 0; boolean_tbl[i].name != NULL; i++) {
+        if (options & boolean_tbl[i].bitmask) {
+            printf(" %s", boolean_tbl[i].name);
+            any_opt = 1;
+        }
+    }
+    if (!any_opt)
+        printf(" (none)");
+    printf("\n");
+
+    if (def_blksize < 0)
+        printf("  Default block size: not set\n");
+    else if (def_blksize == 0)
+        printf("  Default block size: 0 bytes (variable)\n");
+    else
+        printf("  Default block size: %ld bytes\n", def_blksize);
+
+    if (def_density < 0)
+        printf("  Default density: not set\n");
+    else
+        printf("  Default density: 0x%02lx (%s)\n", def_density,
+               def_density <= INT_MAX ? density_name((int)def_density) : "no translation");
+
+    if (def_compression < 0)
+        printf("  Default compression: not set\n");
+    else
+        printf("  Default compression: %s\n", def_compression ? "enabled" : "disabled");
+
+    if (has_pos_lost) {
+        if (pos_lost)
+            printf("  Position lost in reset: YES "
+                   "(reposition e.g. with rewind to clear)\n");
+        else
+            printf("  Position lost in reset: no\n");
+    }
+
+    return 0;
+}
+
+static void format_bytes(double val, char *buf, size_t bufsz)
+{
+    static const char *const units[] = { "B",   "KiB", "MiB", "GiB",
+                                         "TiB", "PiB", "EiB" };
+    size_t u = 0;
+
+    while (val >= 1024.0 && u + 1 < sizeof(units) / sizeof(units[0])) {
+        val /= 1024.0;
+        u++;
+    }
+    if (u == 0)
+        snprintf(buf, bufsz, "%.0f %s", val, units[u]);
+    else
+        snprintf(buf, bufsz, "%.2f %s", val, units[u]);
+}
+
+static void print_io_stat(const char *label,
+                          unsigned long long cnt,
+                          unsigned long long bytes,
+                          unsigned long long ns)
+{
+    char sizebuf[64], ratebuf[64];
+
+    printf("  %-10s %llu %s, ", label, cnt, cnt == 1 ? "op" : "ops");
+    if (bytes >= 1024) {
+        format_bytes((double)bytes, sizebuf, sizeof(sizebuf));
+        printf("%s (%llu bytes)", sizebuf, bytes);
+    } else {
+        printf("%llu %s", bytes, bytes == 1 ? "byte" : "bytes");
+    }
+    printf(", %.3f s", (double)ns / 1e9);
+    if (bytes > 0 && ns > 0) {
+        format_bytes((double)bytes * 1e9 / (double)ns, ratebuf, sizeof(ratebuf));
+        printf(", %s/s", ratebuf);
+    }
+    printf("\n");
+}
+
+/* Show per-drive I/O statistics from sysfs */
+static int do_ststats(int mtfd __attribute__((unused)),
+                      cmdef_tr *cmd __attribute__((unused)),
+                      int argc __attribute__((unused)),
+                      char **argv __attribute__((unused)))
+{
+    int tapeno, tapemode;
+    unsigned long long read_cnt, read_bytes, read_ns;
+    unsigned long long write_cnt, write_bytes, write_ns;
+    unsigned long long other_cnt, io_ns, other_ns, resid_cnt, in_flight;
+    struct {
+        const char *name;
+        unsigned long long *dest;
+    } fields[] = {
+        { "read_cnt", &read_cnt },
+        { "read_byte_cnt", &read_bytes },
+        { "read_ns", &read_ns },
+        { "write_cnt", &write_cnt },
+        { "write_byte_cnt", &write_bytes },
+        { "write_ns", &write_ns },
+        { "other_cnt", &other_cnt },
+        { "io_ns", &io_ns },
+        { "resid_cnt", &resid_cnt },
+        { "in_flight", &in_flight },
+    };
+    size_t i;
+    char fname[128];
+
+    if (stat_tape_device(&tapeno, &tapemode) < 0)
+        return 1;
+
+    for (i = 0; i < sizeof(fields) / sizeof(fields[0]); i++) {
+        snprintf(fname, sizeof(fname), "/sys/class/scsi_tape/st%d/stats/%s",
+                 tapeno, fields[i].name);
+        if (read_sysfs_ull(fname, fields[i].dest, 0) < 0)
+            return 2;
+    }
+
+    other_ns =
+    (io_ns > read_ns && io_ns - read_ns > write_ns) ? (io_ns - read_ns - write_ns) : 0;
+
+    printf("I/O statistics (st%d):\n", tapeno);
+    print_io_stat("Reads:", read_cnt, read_bytes, read_ns);
+    print_io_stat("Writes:", write_cnt, write_bytes, write_ns);
+    printf("  %-10s %llu %s, %.3f s (total I/O wait: %.3f s)\n", "Other:", other_cnt,
+           other_cnt == 1 ? "op" : "ops", (double)other_ns / 1e9, (double)io_ns / 1e9);
+    printf("  %-10s %llu, in-flight: %llu\n", "Residuals:", resid_cnt, in_flight);
 
     return 0;
 }

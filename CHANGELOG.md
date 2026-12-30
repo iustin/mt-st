@@ -64,6 +64,11 @@ abbreviated `weof` as `we` or `weo` should be updated to use `weof`
   (`make integration-check`) and GitHub Actions job (with coverage and
   ASan/UBSan) exercising `mt` and `stinit` against real Linux `st`
   virtual LTO-8 and LTO-10 drives via TCMU (Iustin Pop).
+- mt: add `stinfo` and `ststats` commands to inspect Linux `st` sysfs
+  mode configuration/defaults (including `position_lost_in_reset` on
+  kernels >= 6.15) and per-drive I/O statistics (including average
+  read/write throughput on kernels >= 4.2), without opening the tape
+  device, with `mt(1)` and bash completion updates (Iustin Pop).
 - mt: check the Linux `st` `position_lost_in_reset` sysfs attribute
   (kernels >= 6.15) in `status` and after failed tape commands, warning
   when the driver has blocked I/O following a device or bus reset; also
