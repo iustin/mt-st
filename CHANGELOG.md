@@ -2,15 +2,57 @@
 
 ## Unreleased changes
 
-### Significant changes
+This is a large (for mt-st) release, adding new Linux `st` sysfs
+inspection commands, `position_lost_in_reset` diagnostics,
+immediate-mode filemark commands, LTO-10 density codes, several bug
+fixes, and extensive documentation updates, while dropping legacy
+Linux 2.x compatibility code. It is also the first release validated
+end-to-end against the real Linux `st` kernel driver using the
+[`mhvtl`](https://github.com/markh794/mhvtl) virtual tape library.
+
+**Note on AI use:** this release has been prepared by Iustin Pop, with
+the actual code writing handled by Gemini Neon (commits carry an
+`Assisted-by: Google Gemini` trailer) and code reviews done by Claude
+Opus.
+
+### Significant & compatibility changes
 
 **mt: the `we` and `weo` abbreviations for `weof` are now ambiguous.**
 Adding the new `weofi` command means `we` and `weo` are no longer unique
 abbreviations of `weof` and now fail with exit code 1 (`mt: ambiguous
 command`), without touching the tape. Full `weof` and `eof` commands
 work as before (`eo` was already ambiguous with `eod`). Scripts that
-abbreviated `weof` as `we` or `weo` should be updated to use `weof`
-(Iustin Pop).
+abbreviated `weof` as `we` or `weo` should be updated to use `weof`.
+
+**stinit: legacy Linux 2.x compatibility code removed.** Support for
+devfs (`/dev/tapes`) device discovery (removed in Linux 2.6.18) and the
+Linux 2.4 `SCSI_IOCTL_SEND_COMMAND` INQUIRY fallback have been removed;
+`stinit` now requires Linux >= 2.6 with `SG_IO` at runtime (in addition
+to the Linux >= 3.4 kernel headers required to build since 1.10).
+
+### New features
+
+- mt: add `stinfo` and `ststats` commands (with `mt(1)` documentation
+  and bash completion) to read Linux `st` sysfs attributes without
+  opening the tape device:
+  - `stinfo` (Linux >= 2.6.26) displays per-mode driver configuration
+    and defaults (`defined`, enabled options, default block size,
+    density, compression, and `position_lost_in_reset` on Linux >=
+    6.15).
+  - `ststats` (Linux >= 4.2) displays per-drive I/O counters, bytes
+    transferred, I/O wait times, average read/write throughput,
+    residuals, and in-flight I/O count.
+- mt: detect the Linux `st` `position_lost_in_reset` sysfs attribute
+  (Linux >= 6.15) in `status` and after failed tape commands, warning
+  when the driver has blocked I/O following a device or bus reset until
+  repositioned.
+- mt: add `weofi` and `eofi` commands (using the `MTWEOFI` ioctl) to
+  write filemarks in immediate mode without waiting for the drive buffer
+  to flush, along with `mt(1)` documentation of their narrow use cases
+  and bash completion support.
+- mt: update the tape density table — add LTO-10 (`0x62`), LTO-10P
+  (`0x63`, 40 TB Premium), StorageTek 9940A (`0x43`), and DLT VS160
+  (`0x50`), and fix a typo in `0x0c` (`12960` to `12690` bpi).
 
 ### Bug fixes
 
@@ -18,10 +60,7 @@ abbreviated `weof` as `we` or `weo` should be updated to use `weof`
   the automatic scan limit from 32 drives to the kernel's 131,072-drive
   limit (`ST_MAX_TAPES`); previously, drives numbered 32 and higher
   could not be found by index and aliased to drives 0-31 when named by
-  device file (Iustin Pop).
-- mt: NUL-terminate the sysfs read buffer and validate the parsed value
-  in `stshowoptions`, fixing a potential stack buffer over-read or
-  uninitialized read on malformed or empty sysfs input (Iustin Pop).
+  device file.
 - mt: use `stat()` instead of opening the tape device in
   `stshowoptions`, and validate both `S_ISCHR()` and `SCSI_TAPE_MAJOR`.
   Previously, opening the device caused auto-rewind devices such as
@@ -29,54 +68,37 @@ abbreviated `weof` as `we` or `weo` should be updated to use `weof`
   inspecting another mode (e.g. `/dev/nst0l`), failed with `EBUSY` while
   the drive was in use, misclassified block devices as character
   devices, and read whichever `st<N>` matched a non-tape character
-  device's minor number (Iustin Pop).
+  device's minor number.
+- mt: NUL-terminate the sysfs read buffer and validate the parsed value
+  in `stshowoptions`, fixing a potential stack buffer over-read or
+  uninitialized read on malformed or empty sysfs input.
+- mt: restrict post-failure device diagnostic hints (`offline`,
+  `write-protected`, reset) to failed tape operations rather than
+  argument-parsing errors, and make write-protection checks consistent
+  across all write commands by enabling them for `eof`, `erase`, and
+  `mkpartition` as well (on Linux `st`, `open()` usually already fails
+  early with `EROFS` on a write-protected tape).
+- mt(1): fix the reversed `partseek` argument order (partition first,
+  block second).
 
 ### Minor changes
 
-- mt: add `weofi` and `eofi` commands (using the `MTWEOFI` ioctl) to
-  write filemarks in immediate mode without waiting for the drive buffer
-  to flush, along with documentation of their narrow use cases and bash
-  completion support (Iustin Pop).
-- mt: make the post-failure write-protection checks consistent across
-  all write commands by enabling them for `eof`, `erase`, and
-  `mkpartition` as well (on Linux `st`, `open()` usually already fails
-  early with `EROFS` on a write-protected tape) (Iustin Pop).
-- mt: expand the `erase` documentation in `mt(1)` to clarify starting
-  position and partition scope, long vs. short erase behavior, servo
-  tracks and WORM media, and cite the relevant Linux `st` and SCSI SSC
-  specifications (Iustin Pop).
-- mt: add LTO-10 density codes `0x62` (LTO-10) and `0x63` (LTO-10P,
-  40 TB Premium) (Iustin Pop).
-- mt: fix a typo in the `0x0c` density description (`12960` to `12690`
-  bpi) and add legacy density codes `0x43` (StorageTek 9940A) and `0x50`
-  (DLT VS160) (Iustin Pop).
-- Documentation fixes: fix the reversed `partseek` argument order and
-  document Linux `st` `mkpartition` unit-scaling and FDP behavior in
-  `mt(1)`, note that `stwrthreshold` (`MT_ST_WRITE_THRESHOLD`) is a
-  compatibility no-op since Linux 2.6, document compression algorithm
-  selection (bits 8-15) for `defcompression` and `stinit(8)`
-  `compression=`, update the `debug` option descriptions, and update
-  stale kernel version and `drivers/scsi/README.st` references in
-  `stinit(8)` and `README.md` (Iustin Pop).
-- stinit: remove obsolete Linux 2.x compatibility code — devfs
-  (`/dev/tapes`) device discovery (removed in Linux 2.6.18) and the
-  legacy `SCSI_IOCTL_SEND_COMMAND` INQUIRY fallback for Linux 2.4
-  kernels (`SG_IO` has been supported since Linux 2.6) (Iustin Pop).
+- Documentation: expand `erase` in `mt(1)` (starting position, partition
+  scope, long vs. short erase, timeouts, servo tracks, WORM media, and
+  Linux `st` / SCSI SSC references); document Linux 4.6+ `mkpartition`
+  FDP and gigabyte unit-scaling behavior; note that `stwrthreshold`
+  (`MT_ST_WRITE_THRESHOLD`) is a no-op since Linux 2.6; document
+  compression algorithm selection (bits 8-15) for `defcompression` and
+  `stinit(8)` `compression=`; update the `debug` option descriptions;
+  and clean up stale Linux 2.x references (`drivers/scsi/README.st`,
+  `/proc/scsi/scsi`) in `stinit(8)` and `README.md`.
 - Tests/CI: add an `mhvtl`-based end-to-end integration test suite
   (`make integration-check`) and GitHub Actions job (with coverage and
   ASan/UBSan) exercising `mt` and `stinit` against real Linux `st`
-  virtual LTO-8 and LTO-10 drives via TCMU (Iustin Pop).
-- mt: add `stinfo` and `ststats` commands to inspect Linux `st` sysfs
-  mode configuration/defaults (including `position_lost_in_reset` on
-  kernels >= 6.15) and per-drive I/O statistics (including average
-  read/write throughput on kernels >= 4.2), without opening the tape
-  device, with `mt(1)` and bash completion updates (Iustin Pop).
-- mt: check the Linux `st` `position_lost_in_reset` sysfs attribute
-  (kernels >= 6.15) in `status` and after failed tape commands, warning
-  when the driver has blocked I/O following a device or bus reset; also
-  restrict post-failure device hints (`offline`, `write-protected`,
-  reset) to failed tape operations rather than argument-parsing errors
-  (Iustin Pop).
+  virtual LTO-8 and LTO-10 drives via TCMU.
+- Internal: share Linux `st` minor-number definitions in `st_defs.h`
+  (anyone customizing a non-default kernel `ST_NBR_MODE_BITS` now edits
+  `st_defs.h`).
 
 ## Changes in version 1.10 (Fri, 18 Dec 2026)
 
