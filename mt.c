@@ -25,6 +25,7 @@
 #include <sys/utsname.h>
 #include <unistd.h>
 
+#include "st_defs.h"
 #include "version.h"
 
 #ifndef DEFTAPE
@@ -767,16 +768,7 @@ static int do_status(int mtfd,
 }
 
 
-/* From linux/drivers/scsi/st.[ch] */
-#define ST_NBR_MODE_BITS 2
-#define ST_NBR_MODES (1 << ST_NBR_MODE_BITS)
-#define ST_MODE_SHIFT (7 - ST_NBR_MODE_BITS)
-#define ST_MODE_MASK ((ST_NBR_MODES - 1) << ST_MODE_SHIFT)
-#define TAPE_NR(minor)                                                   \
-    ((int)((((unsigned int)(minor) & ~255U) >> (ST_NBR_MODE_BITS + 1)) | \
-           ((unsigned int)(minor) & ((1U << ST_MODE_SHIFT) - 1))))
-#define TAPE_MODE(minor) \
-    ((int)(((unsigned int)(minor) & ST_MODE_MASK) >> ST_MODE_SHIFT))
+/* Mode name suffixes from linux/drivers/scsi/st.c */
 static const char *st_formats[] = { "",  "r", "k", "s", "l", "t", "o", "u",
                                     "m", "v", "p", "x", "a", "y", "q", "z" };
 

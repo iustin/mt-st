@@ -58,8 +58,8 @@ The program is configured for the default Linux `st` driver layout of 4
 modes (`ST_NBR_MODE_BITS` = 2) and up to 131,072 tape drives using
 Linux 2.6+ extended minor numbers. If the kernel is configured for a
 different number of tape modes (`ST_NBR_MODE_BITS` in
-`drivers/scsi/st.h`), adjust `ST_NBR_MODE_BITS` in `stinit.c` (and
-`mt.c`) accordingly.
+`drivers/scsi/st.h`), adjust `ST_NBR_MODE_BITS` in `st_defs.h`
+accordingly.
 
 ## Contents
 
@@ -71,6 +71,7 @@ The files:
 - `Makefile`: Makefile for programs
 - `mt.c`: The mt source
 - `mt.1`: The man page for mt
+- `st_defs.h`: Shared Linux SCSI tape minor-number definitions
 - `stinit.c`: The stinit source
 - `stinit.8`: The man page for stinit
 - `stinit.def.examples`: example configurations for different devices

@@ -22,6 +22,7 @@ DISTFILES = \
 	mt.c \
 	README.md \
 	mt-st.bash_completion \
+	st_defs.h \
 	stinit.8 \
 	stinit.c \
 	stinit.def.examples \
@@ -47,7 +48,7 @@ all:	$(PROGS)
 version.h: Makefile
 	echo '#define VERSION "$(VERSION)"' > $@
 
-%: %.c version.h
+%: %.c version.h st_defs.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -DDEFTAPE='"$(DEFTAPE)"' -o $@ $<
 
 install: $(PROGS)
@@ -149,6 +150,6 @@ clean:
 	rm -rf out
 
 reindent:
-	clang-format -i mt.c stinit.c
+	clang-format -i mt.c stinit.c st_defs.h
 
 .PHONY: dist distcheck clean reindent san-check integration-check
