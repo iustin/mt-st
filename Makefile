@@ -39,7 +39,7 @@ INTEG_SCRIPTS = \
 INTEG_DATAFILES = $(wildcard tests-integration/data/*)
 INTEG_CONFFILES = $(wildcard tests-integration/mhvtl-conf/*)
 
-VERSION=1.10
+VERSION=1.11
 RELEASEDIR=mt-st-$(VERSION)
 TARFILE=mt-st-$(VERSION).tar.gz
 
