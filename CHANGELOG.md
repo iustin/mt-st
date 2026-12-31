@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased changes
+## Changes in version 1.11 (Thu, 31 Dec 2026)
 
 This is a large (for mt-st) release, adding new Linux `st` sysfs
 inspection commands, `position_lost_in_reset` diagnostics,
